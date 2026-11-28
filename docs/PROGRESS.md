@@ -42,3 +42,17 @@ Added opt-in public Google access for a sample-only journal. The classroom invit
 The public home prompts for three period starts and shows the forecast as soon as those dates are saved to the in-memory log. Log entries remain available while navigating the app in the same tab. New starts and start-date corrections recalculate the forecast. A period can be marked ended by recording its actual end date. Private classroom users also see their editable period history in the log.
 
 Verified with 26 backend, seven frontend unit, and 14 Chromium tests. Desktop and mobile tests cover setup, an ongoing period, recording its end date, rejection of overlapping dates, recalculation after editing, and clearing on reload. They also verify that the public log and forecast make no API or browser storage writes.
+
+### Journal interface and public workflow refinement
+
+The responsive landing page, three-date setup, forecast, and period log share a visual design. The public calendar and insights use the same in-tab log. Visitors can download and restore a period-log file locally, and signed-in visitors can sign out from Privacy on mobile. The server can start with the public flag enabled while Google credentials are pending.
+
+Local verification passed 27 backend tests, seven frontend unit tests, and 14 desktop and mobile Chromium tests, including automated accessibility checks. The browser tests cover the full three-date workflow, edits updating the forecast, calendar and insights, local file restoration, sign-out, and the absence of date requests or browser storage during tracking. See the [Render guide](RENDER.md) for the remaining live OAuth check.
+
+The Render Docker image built and started against disposable PostgreSQL with public mode enabled and Google credentials absent. The readiness endpoint, authentication methods, and a direct request to the Forecast route all passed.
+
+Desktop and mobile screenshots use synthetic dates. [Landing page](screenshots/public-landing.webp) · [Forecast](screenshots/public-forecast.webp) · [Mobile period log](screenshots/public-log-mobile.webp)
+
+The original [landing artwork](../frontend/src/assets/journal-cover.webp) was created with the built-in image generation tool and converted to WebP. Generation prompt:
+
+> Photorealistic editorial still life for Spot-On, a modern cycle journal. Square crop, independent wellness magazine photography. An open blank notebook with warm ivory paper lies diagonally on a plum linen cloth on a softly textured cream plaster surface; a single blush anthurium with a curved stem and a small stainless steel pen are sculptural accents. Directional late afternoon window light and delicately defined shadows. Deep aubergine, muted rose, soft peach highlights. Contemporary, tactile, believable film texture. Clearly visible notebook, carefully framed for a premium website. No writing, letters, logos, hands, medical objects, or screenshots.

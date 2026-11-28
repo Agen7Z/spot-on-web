@@ -29,12 +29,14 @@ Spot-On requests only the `openid email` scopes. It checks the verified email an
 
 ### Open the sample demo to any Google account
 
-Use this option for a shareable college demonstration. Visitors sign in from **Continue with Google** and save three period starts. **Forecast** shows the next-start estimate and date window automatically. In **Log**, they can add another start, record when it ends, or edit an existing record. The forecast updates from the log. These dates stay in memory while navigating and clear on refresh or sign-out. Calendar, Care, and Insights show a separate read-only sample journal. The demo stores a pseudonymous Google identifier, and visitors can delete their demo account. Invite-only classroom journals save editable records across visits.
+Use this option for a shareable college demonstration. Visitors sign in from **Continue with Google** and save three period starts. **Forecast** shows the next-start estimate and date window automatically. In **Log**, they can add another start, record when it ends, or edit an existing record. **Forecast**, **Calendar**, and **Insights** use the same log. **Care** offers sample guidance.
+
+Dates stay in memory and clear on refresh or sign-out. To keep them on your device, choose **Download period log** in **Log**. Use **Restore a downloaded log** on the empty Forecast screen to continue. Spot-On reads the file locally. Invite-only classroom journals save editable records across visits.
 
 1. In **Google Auth Platform → Audience**, use **External** and choose **Publish app** to make the OAuth client available to Google accounts generally. With identity-only scopes, Google also documents a test-list exception. Use the publishing status and branding controls in Google's console for your project. [Google OAuth audience](https://support.google.com/cloud/answer/15549945)
-2. Deploy a commit containing public demo support. Keep the same Google client and redirect URI for the same Render URL.
-3. In **Render → spot-on-classroom → Environment**, add `SPOT_ON_PUBLIC_DEMO_ENABLED=true`, save, and redeploy. This mode bypasses the Spot-On email invite list for Google sign-in and keeps classroom journals separate. Set the flag to `false` to return to the invite-only classroom configuration.
-4. Open the site in a private window and test **Continue with Google** with an address outside the classroom list.
+2. In the OAuth client's **Authorized redirect URIs**, add your exact Render URL followed by `/api/v1/auth/google/callback`. Keep the same client and redirect URI if your Render URL stays the same.
+3. In **Render → spot-on-classroom → Environment**, set `SPOT_ON_PUBLIC_DEMO_ENABLED=true`. Enter `SPOT_ON_GOOGLE_CLIENT_ID` and `SPOT_ON_GOOGLE_CLIENT_SECRET` together, then save and redeploy. Until both credentials are set, the site shows a sign-in setup message. Set the flag to `false` to use the invite-only classroom configuration.
+4. When the deployment is **Live**, open the site in a private window and test **Continue with Google** with an address outside the classroom list.
 
 ## Option B · Email and password
 

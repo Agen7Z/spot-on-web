@@ -93,8 +93,6 @@ class Settings(BaseSettings):
             and not self.classroom_emails.strip(" ,")
         ):
             raise ValueError("Classroom mode requires invited emails.")
-        if self.public_demo and not self.google_enabled:
-            raise ValueError("The public demo requires Google sign-in.")
         return self
 
     @field_validator("database_url")

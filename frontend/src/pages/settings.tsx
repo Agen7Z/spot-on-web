@@ -104,6 +104,11 @@ export function PrivacyPage({ session }: { session: Session }) {
   const navigate = useNavigate();
   const [action, setAction] = useState<"delete" | "revoke" | null>(null);
   const google = session.user.login_method === "google";
+  const publicJournal = session.user.public_demo;
+  const logout = useMutation({
+    mutationFn: () => api("/auth/logout", { method: "POST" }),
+    onSuccess: () => { saveSession(null); navigate("/"); },
+  });
   const history = useQuery({ queryKey: ["consents"], queryFn: ({ signal }) => api<Consent[]>("/privacy/consents", { signal }) });
   const download = useMutation({
     mutationFn: () => api<unknown>("/privacy/export"),
@@ -134,8 +139,14 @@ export function PrivacyPage({ session }: { session: Session }) {
   return <>
     <PageHeader title="Privacy" description="Download your journal, change consent, or remove your account."
       action={<Link className="button secondary" to="/privacy-policy">Privacy policy</Link>} />
-    <section className="panel"><h2>Export your data</h2><p>The JSON file contains your profile, consent, periods, check-ins, forecasts, reminders, and care feedback.</p>
-      <button className="button primary" disabled={download.isPending} onClick={() => download.mutate()}><Download size={18} /> Export data</button>
+    {publicJournal && <section className="panel"><h2>Your period log</h2>
+      <p>Your dates stay in this tab. To keep them, download the period log before signing out or refreshing.</p>
+      <Link className="button secondary" to="/log">Open period log</Link>
+    </section>}
+    <section className="panel"><h2>{publicJournal ? "Export sample data" : "Export your data"}</h2>
+      <p>{publicJournal ? "This export contains your profile and the sample records included with your account." :
+        "The JSON file contains your profile, consent, periods, check-ins, forecasts, reminders, and care feedback."}</p>
+      <button className="button primary" disabled={download.isPending} onClick={() => download.mutate()}><Download size={18} /> {publicJournal ? "Export sample data" : "Export data"}</button>
       <ErrorNotice error={download.error} />
       {google && download.isError && <a className="button secondary" href="/api/v1/auth/google/start?next=/privacy">Sign in with Google again</a>}
       {!session.user.demo && !google && download.isError && <form className="form-stack" onSubmit={submit((data) => reauth.mutate(data))}>
@@ -151,12 +162,14 @@ export function PrivacyPage({ session }: { session: Session }) {
           <span>{entry.granted ? "Granted" : "Withdrawn"}</span></li>)}</ul> : <p>No consent records.</p>}
     </section>
     <section className="panel"><h2>Tracking and account controls</h2>
-      <p>{session.user.public_demo ? "You can export the sample records or delete your demo account. The dates in your period log stay in this tab." :
+      <p>{publicJournal ? "Deleting your account removes your profile and its sample records." :
         "Withdrawing tracking consent pauses the journal and cancels reminders. Export stays available while the account exists."}</p>
       <div className="actions">
-        {session.onboarded && !session.user.public_demo && <button className="button secondary" onClick={() => { confirm.reset(); setAction("revoke"); }}>Withdraw tracking consent</button>}
+        {publicJournal && <button className="button secondary" disabled={logout.isPending} onClick={() => logout.mutate()}><LogOut size={17} /> Sign out</button>}
+        {session.onboarded && !publicJournal && <button className="button secondary" onClick={() => { confirm.reset(); setAction("revoke"); }}>Withdraw tracking consent</button>}
         <button className="button danger" onClick={() => { confirm.reset(); setAction("delete"); }}>Delete account</button>
       </div>
+      <ErrorNotice error={logout.error} />
       {action && <form className="form-stack confirmation" key={action} onSubmit={submit((data) => confirm.mutate(data))}>
         <p>{action === "delete" ? "Delete this account and its saved records permanently?" : "Pause tracking and turn off reminders?"}</p>
         <label>{session.user.demo ? "Type DELETE DEMO to confirm" : google ? "Type CONFIRM" : "Current password"}

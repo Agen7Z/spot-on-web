@@ -3,6 +3,8 @@ import { ChevronLeft, ChevronRight, Droplet, PencilLine, Plus, Trash2 } from "lu
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, refreshData } from "../api";
+import { browserToday, previewForecast } from "../forecast-preview";
+import { usePreviewJournal } from "../preview-journal";
 import type { DailyLog, Dashboard, Page, Period } from "../types";
 import { addDays, Empty, ErrorNotice, PageHeader, Pending, readableDay, submit } from "../ui";
 
@@ -15,26 +17,57 @@ function moveMonth(day: string, step: number) {
 }
 
 export function CalendarPage({ readOnly = false }: { readOnly?: boolean }) {
+  return readOnly ? <PreviewCalendar /> : <SavedCalendar />;
+}
+
+function SavedCalendar() {
   const current = useQuery({ queryKey: ["dashboard"], queryFn: ({ signal }) => api<Dashboard>("/dashboard", { signal }) });
   if (current.isPending) return <Pending />;
   if (current.error) return <ErrorNotice error={current.error} retry={() => void current.refetch()} />;
-  return <Calendar current={current.data} readOnly={readOnly} />;
+  return <Calendar today={current.data.local_date} windowStart={current.data.prediction.window_start}
+    windowEnd={current.data.prediction.window_end} />;
 }
 
-function Calendar({ current, readOnly }: { current: Dashboard; readOnly: boolean }) {
-  const [month, setMonth] = useState(() => monthOf(current.local_date));
-  const [selected, setSelected] = useState(current.local_date);
+function PreviewCalendar() {
+  const { periods } = usePreviewJournal();
+  const today = browserToday();
+  if (periods.length === 0) return <>
+    <PageHeader title="Calendar" description="Your recorded days and estimated windows at a glance." />
+    <Empty title="Your calendar is empty" text="Enter three start dates to see your history and estimated window here." to="/home" />
+  </>;
+  const estimate = previewForecast(periods.map((period) => period.start), today);
+  const records: Period[] = periods.map((period) => ({
+    id: period.id, start_date: period.start, end_date: period.end || null, revision: 0,
+    end_unknown: !period.end && !period.ongoing, history_gap: false,
+    duration: period.end ? 1 + (Date.parse(period.end) - Date.parse(period.start)) / 86_400_000 : null,
+  }));
+  return <Calendar today={today} windowStart={estimate.kind === "estimate" ? estimate.first : null}
+    windowEnd={estimate.kind === "estimate" ? estimate.last : null} previewPeriods={records} />;
+}
+
+function Calendar({ today, windowStart, windowEnd, previewPeriods }: {
+  today: string; windowStart: string | null; windowEnd: string | null; previewPeriods?: Period[];
+}) {
+  const isPreview = previewPeriods !== undefined;
+  const [month, setMonth] = useState(() => monthOf(today));
+  const [selected, setSelected] = useState(today);
   const start = addDays(month, -new Date(`${month}T00:00:00Z`).getUTCDay());
   const end = addDays(start, 41);
   const query = `?start=${start}&end=${end}`;
-  const periods = useQuery({ queryKey: ["periods", start, end], queryFn: ({ signal }) => api<Page<Period>>(`/periods${query}`, { signal }) });
-  const logs = useQuery({ queryKey: ["daily", start, end], queryFn: ({ signal }) => api<Page<DailyLog>>(`/daily-logs${query}`, { signal }) });
-  const isBleeding = (day: string) => periods.data?.items.some((period) =>
-    day <= current.local_date && day >= period.start_date &&
+  const periods = useQuery({ queryKey: ["periods", start, end], enabled: !isPreview,
+    queryFn: ({ signal }) => api<Page<Period>>(`/periods${query}`, { signal }) });
+  const logs = useQuery({ queryKey: ["daily", start, end], enabled: !isPreview,
+    queryFn: ({ signal }) => api<Page<DailyLog>>(`/daily-logs${query}`, { signal }) });
+  const records = previewPeriods
+    ? previewPeriods.filter((period) => period.start_date <= end &&
+        (period.end_date ?? (period.end_unknown ? period.start_date : today)) >= start)
+      .sort((a, b) => b.start_date.localeCompare(a.start_date))
+    : periods.data?.items ?? [];
+  const isBleeding = (day: string) => records.some((period) =>
+    day <= today && day >= period.start_date &&
     (period.end_unknown ? day === period.start_date : !period.end_date || day <= period.end_date));
-  const isSpotting = (day: string) => logs.data?.items.some((log) => log.local_date === day && log.flow === "spotting");
-  const isEstimated = (day: string) => current.prediction.window_start && current.prediction.window_end &&
-    day >= current.prediction.window_start && day <= current.prediction.window_end;
+  const isSpotting = (day: string) => !isPreview && logs.data?.items.some((log) => log.local_date === day && log.flow === "spotting");
+  const isEstimated = (day: string) => windowStart && windowEnd && day >= windowStart && day <= windowEnd;
   const move = (step: number) => {
     const next = moveMonth(month, step);
     setMonth(next);
@@ -43,7 +76,7 @@ function Calendar({ current, readOnly }: { current: Dashboard; readOnly: boolean
 
   return <>
     <PageHeader title="Calendar" description="Your recorded days and estimated windows at a glance."
-      action={!readOnly && <Link className="button primary" to="/log?tab=period"><Plus size={18} /> Log period</Link>} />
+      action={<Link className="button primary" to={isPreview ? "/log" : "/log?tab=period"}><Plus size={18} /> Period log</Link>} />
     <div className="panel calendar">
       <header className="card-heading"><h2>{readableDay(month, { month: "long", day: undefined, year: "numeric" })}</h2>
         <div className="actions"><button className="icon-button" aria-label="Previous month" onClick={() => move(-1)}><ChevronLeft /></button>
@@ -62,7 +95,7 @@ function Calendar({ current, readOnly }: { current: Dashboard; readOnly: boolean
             return <td key={day}><button type="button"
               className={`calendar-day ${monthOf(day) === month ? "" : "outside"} ${bleeding ? "bleeding" : ""} ${estimated ? "estimated" : ""} ${selected === day ? "selected" : ""}`}
               aria-label={[readableDay(day, { year: "numeric" }), ...states].join(", ")}
-              aria-pressed={selected === day} aria-current={day === current.local_date ? "date" : undefined}
+              aria-pressed={selected === day} aria-current={day === today ? "date" : undefined}
               onClick={() => setSelected(day)}>
               {Number(day.slice(-2))}
               <span className="day-marks" aria-hidden="true">{bleeding && "●"}{spotting && "◆"}{estimated && "○"}</span>
@@ -70,21 +103,21 @@ function Calendar({ current, readOnly }: { current: Dashboard; readOnly: boolean
           })}
         </tr>)}</tbody>
       </table>
-      <ul className="legend" aria-label="Legend"><li><span className="legend-bleeding">●</span> Recorded bleeding</li><li><span className="legend-spotting">◆</span> Spotting</li><li><span className="legend-estimate">○</span> Estimated window</li></ul>
-      <p className="caption" role="status">{periods.isPending || logs.isPending ? "Loading records…" : ""}</p>
+      <ul className="legend" aria-label="Legend"><li><span className="legend-bleeding">●</span> Recorded bleeding</li>{!isPreview && <li><span className="legend-spotting">◆</span> Spotting</li>}<li><span className="legend-estimate">○</span> Estimated window</li></ul>
+      {!isPreview && (periods.isPending || logs.isPending) && <p className="caption" role="status">Loading records…</p>}
     </div>
     <section className="panel calendar-detail">
       <div className="card-heading"><h2>{readableDay(selected, { weekday: "long", year: "numeric" })}</h2>
-        {!readOnly && selected <= current.local_date && <Link className="button secondary" to={`/log?date=${selected}`}>Open daily check-in</Link>}
+        {!isPreview && selected <= today && <Link className="button secondary" to={`/log?date=${selected}`}>Open daily check-in</Link>}
       </div>
       <p>{[isBleeding(selected) && "Recorded bleeding", isSpotting(selected) && "Spotting", isEstimated(selected) && "Estimated window"].filter(Boolean).join(" · ") || "No calendar entries for this day."}</p>
     </section>
     <section className="panel"><h2>Periods in view</h2>
-      {periods.data?.items.length ? <ul className="record-list">{periods.data.items.map((period) =>
+      {records.length ? <ul className="record-list">{records.map((period) =>
         <li key={period.id}><span><strong>{readableDay(period.start_date, { year: "numeric" })}</strong>
         <small>{period.end_date ? `Ended ${readableDay(period.end_date)} · ${period.duration} days` :
           period.end_unknown ? "End date unknown" : "Open episode"}</small></span>
-          {!readOnly && <Link className="button secondary" to={`/log?tab=period&edit=${period.id}`}><PencilLine size={16} /> Edit</Link>}</li>)}</ul>
+          {!isPreview && <Link className="button secondary" to={`/log?tab=period&edit=${period.id}`}><PencilLine size={16} /> Edit</Link>}</li>)}</ul>
         : <p className="caption">No periods recorded in this calendar view.</p>}
     </section>
   </>;

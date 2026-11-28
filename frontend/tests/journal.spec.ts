@@ -63,7 +63,7 @@ test("tracks, edits, checks safety, sets reminders, exports and deletes", async 
   await page.getByRole("button", { name: "Delete account" }).click();
   await page.getByRole("textbox", { name: "Type DELETE DEMO to confirm" }).fill("DELETE DEMO");
   await page.getByRole("button", { name: "Confirm account deletion" }).click();
-  await expect(page.getByRole("heading", { name: "Understand your cycle. Prepare for your needs." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Understand your cycle. Plan a little ahead." })).toBeVisible();
   await page.goto("/home");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });

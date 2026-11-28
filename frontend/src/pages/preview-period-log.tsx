@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Plus } from "lucide-react";
+import { Download, Droplets, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { browserToday } from "../forecast-preview";
 import { usePreviewJournal, validatePreviewPeriod } from "../preview-journal";
 import type { PreviewPeriod } from "../preview-journal";
+import { downloadPreviewLog } from "../preview-journal-file";
 import { PageHeader, readableDay } from "../ui";
 
 type Edit = { period: PreviewPeriod; mode: "add" | "edit" | "end" };
@@ -12,6 +13,7 @@ type Edit = { period: PreviewPeriod; mode: "add" | "edit" | "end" };
 export function PreviewPeriodLog() {
   const { periods, savePeriods } = usePreviewJournal();
   const [edit, setEdit] = useState<Edit | null>(null);
+  const [notice, setNotice] = useState("");
   const today = browserToday();
 
   return <>
@@ -25,15 +27,28 @@ export function PreviewPeriodLog() {
       <p>After setup, your earlier periods appear here.</p>
       <Link className="button primary" to="/home">Enter start dates</Link>
     </section> : <>
-      <section className="panel"><h2>Recorded periods</h2>
-        <p>This log stays in this tab while you use Spot-On. It clears on refresh or sign-out.</p>
+      {edit && <PeriodEditor key={`${edit.mode}-${edit.period.id}`} edit={edit} periods={periods}
+        onClose={() => setEdit(null)} onSave={(period) => {
+          savePeriods([...periods.filter((entry) => entry.id !== period.id), period]);
+          setNotice(edit.mode === "end" ? "End date recorded." : "Period saved.");
+          setEdit(null);
+        }} />}
+      {notice && !edit && <p className="notice success" role="status">{notice}</p>}
+      <section className="panel period-history"><div className="card-heading"><h2>Recorded periods</h2>
+        <button type="button" className="button secondary" onClick={() => downloadPreviewLog(periods)}>
+          <Download size={17} /> Download period log
+        </button>
+      </div>
         <ul className="record-list">
           {[...periods].sort((a, b) => b.start.localeCompare(a.start)).map((period) => <li key={period.id}>
-            <span>
+            <div className="period-entry-title">
+              <span className="feature-icon rose period-entry-icon"><Droplets size={20} /></span>
+              <span>
               <strong>{readableDay(period.start, { year: "numeric" })}</strong>
-              <small>{period.end ? `Ended ${readableDay(period.end, { year: "numeric" })}` :
+              <small className={`period-status${period.ongoing ? " ongoing" : ""}`}>{period.end ? `Ended ${readableDay(period.end, { year: "numeric" })}` :
                 period.ongoing ? "Ongoing" : "End date unknown"}</small>
-            </span>
+              </span>
+            </div>
             <div className="actions">
               <button type="button" className="button secondary" onClick={() => setEdit({ period, mode: "edit" })}>
                 Edit
@@ -45,12 +60,9 @@ export function PreviewPeriodLog() {
           </li>)}
         </ul>
       </section>
-      {edit && <PeriodEditor key={`${edit.mode}-${edit.period.id}`} edit={edit} periods={periods}
-        onClose={() => setEdit(null)} onSave={(period) => {
-          savePeriods([...periods.filter((entry) => entry.id !== period.id), period]);
-          setEdit(null);
-        }} />}
-      <Link to="/home" className="button secondary">View forecast</Link>
+      <div className="period-archive"><Link to="/home" className="button secondary">View forecast</Link>
+        <p className="caption">This log clears on refresh or sign-out. Download a copy to restore later.</p>
+      </div>
     </>}
   </>;
 }
@@ -62,6 +74,8 @@ function PeriodEditor({ edit, periods, onClose, onSave }: {
   const [end, setEnd] = useState(edit.period.end);
   const [ongoing, setOngoing] = useState(edit.period.ongoing && edit.mode !== "end");
   const [error, setError] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => headingRef.current?.focus(), []);
   const today = browserToday();
   const heading = edit.mode === "end" ? "Record the end date" : edit.mode === "edit" ? "Edit period" : "Log a period";
 
@@ -73,8 +87,8 @@ function PeriodEditor({ edit, periods, onClose, onSave }: {
     else onSave(period);
   }
 
-  return <section className="panel" aria-labelledby="period-form-heading">
-    <h2 id="period-form-heading">{heading}</h2>
+  return <section className="panel period-editor" aria-labelledby="period-form-heading">
+    <h2 id="period-form-heading" ref={headingRef} tabIndex={-1}>{heading}</h2>
     <form className="form-stack" onSubmit={save} autoComplete="off">
       <div className="field-grid">
         <label>Start date<input type="date" required max={today} value={start}

@@ -61,6 +61,24 @@ def test_invalid_database_url_is_redacted():
     assert "synthetic-secret" not in str(error.value)
 
 
+def test_public_preview_can_start_before_google_credentials_are_added():
+    settings = Settings(
+        _env_file=None,
+        environment="classroom",
+        public_demo_enabled=True,
+        app_origin="https://preview.example.com",
+        database_url="postgresql+psycopg://test@127.0.0.1:1/spot_on_test",
+    )
+    with TestClient(create_app(settings)) as client:
+        assert client.get("/api/v1/auth/methods").json() == {
+            "google": False,
+            "password": False,
+            "local": False,
+            "public_demo": True,
+        }
+        assert client.get("/api/v1/auth/google/start", follow_redirects=False).status_code == 404
+
+
 def test_request_body_limit_keeps_standard_error_and_headers():
     settings = Settings(_env_file=None, database_url=None)
     with TestClient(create_app(settings)) as client:

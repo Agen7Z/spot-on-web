@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CalendarDays, Heart, ShieldCheck, Sparkles } from "lucide-react";
+import { CalendarDays, ClipboardList, LockKeyhole, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, saveSession } from "../api";
+import journalCover from "../assets/journal-cover.webp";
 import type { Session } from "../types";
 import { Brand, ErrorNotice, Pending, submit } from "../ui";
 
@@ -22,6 +23,7 @@ export function Landing({ session }: { session: Session | null }) {
   });
   return <main className="landing">
     <header className="public-top"><Brand /><nav aria-label="Account">
+      <a className="landing-nav-guide" href="#how-it-works">How it works</a>
       <Link to="/privacy-policy">Privacy</Link>
       <Link className="button secondary" to={session ? "/home" : "/login"}>
         {session ? "Open tracker" : "Sign in"}
@@ -29,10 +31,9 @@ export function Landing({ session }: { session: Session | null }) {
     </nav></header>
     <section className="hero">
       <div className="hero-copy">
-        <p className="eyebrow"><Sparkles size={16} /> A private cycle journal</p>
-        <h1>Understand your cycle. <em>Prepare for your needs.</em></h1>
-        <p>{methods.data?.public_demo ? "Enter three earlier period starts to get a forecast, then keep your period log as you go. The dates stay in your browser." :
-          "Record periods and symptoms, see how patterns change, and plan ahead with estimated windows that show their uncertainty."}</p>
+        <p className="eyebrow">Period tracking &amp; forecasts</p>
+        <h1>Understand your cycle. <em>Plan a little ahead.</em></h1>
+        <p>Start with your last three periods. See an estimated window for your next start, and keep the forecast up to date as you log new periods.</p>
         <div className="actions">
           {!session && methods.data?.google && <a className="button primary" href="/api/v1/auth/google/start">Continue with Google</a>}
           {(session || !methods.data?.google || methods.data?.password) &&
@@ -43,19 +44,25 @@ export function Landing({ session }: { session: Session | null }) {
             {demo.isPending ? "Starting demo…" : "Try synthetic demo"}
           </button>}
         </div>
-        <ErrorNotice error={demo.error} />
-        <p className="caption">Academic prototype for adults. Use synthetic records. Calendar estimates have no clinical validation.</p>
+        <ErrorNotice error={demo.error || methods.error} retry={methods.error ? () => void methods.refetch() : undefined} />
+        {methods.data?.public_demo && <p className="hero-privacy"><LockKeyhole size={16} /> Your period dates stay in this browser tab.</p>}
       </div>
-      <div className="hero-visual" aria-hidden="true">
-        <div className="orbit orbit-one" /><div className="orbit orbit-two" />
-        <div className="hero-note"><CalendarDays size={34} /><span>Make space to check in</span><Heart size={19} /></div>
+      <div className="hero-visual">
+        <img src={journalCover} alt="" width="1000" height="1000" fetchPriority="high" />
       </div>
     </section>
-    <section className="landing-features" aria-label="Features">
-      <article><CalendarDays /><h2>See your history</h2><p>Record bleeding, spotting, and daily check-ins in one place.</p></article>
-      <article><Heart /><h2>Find relevant care</h2><p>Explore sourced wellness ideas alongside clear limits and safety guidance.</p></article>
-      <article><ShieldCheck /><h2>Control your records</h2><p>Choose what to share, turn off reminders, and export or delete your journal.</p></article>
+    <section className="landing-how" id="how-it-works" aria-labelledby="how-heading">
+      <h2 id="how-heading">How it works</h2>
+      <div className="landing-features">
+        <article><CalendarDays /><h3>Add three starts</h3><p>Enter the first day of each of your last three periods.</p></article>
+        <article><TrendingUp /><h3>See your forecast</h3><p>Get an estimated start and a window based on your recorded intervals.</p></article>
+        <article><ClipboardList /><h3>Keep a period log</h3><p>Log each new start and add the end date when bleeding finishes. You can edit earlier entries.</p></article>
+      </div>
     </section>
+    <footer className="landing-footer">
+      <p>Academic prototype for adults. Use synthetic records. Estimates are for planning.</p>
+      <Link to="/privacy-policy">Privacy and retention</Link>
+    </footer>
   </main>;
 }
 
@@ -92,7 +99,8 @@ export function AuthPage({ mode }: { mode: keyof typeof forms }) {
   const needsEmail = ["login", "register", "forgot"].includes(mode);
   const needsPassword = ["login", "register", "verify", "reset"].includes(mode);
   const needsToken = mode === "verify" || mode === "reset";
-  return <main className="public-shell"><Brand />
+  return <main className="public-shell auth-shell"><Brand />
+    <div className="auth-layout">
     <section className="panel auth-panel">
       <h1>{form.title}</h1>
       {googleMessage && <p className="notice error" role="alert">{googleMessage}</p>}
@@ -101,9 +109,10 @@ export function AuthPage({ mode }: { mode: keyof typeof forms }) {
       {methods.data?.google && ["login", "register"].includes(mode) &&
         <a className="button primary" href="/api/v1/auth/google/start">Continue with Google</a>}
       {methods.data && !methods.data.password && (
-        <p>{methods.data.public_demo ? "Sign in with your Google account to open the period forecast." :
-          methods.data.google ? "Use your invited Google account to open the classroom journal." :
-          "Classroom sign-in is being set up."}</p>
+        <p>{methods.data.google ? (methods.data.public_demo ?
+          "Sign in with your Google account to open the period forecast." :
+          "Use your invited Google account to open the classroom journal.") :
+          "Google sign-in is being set up."}</p>
       )}
       {location.state?.notice && <p className="notice success" role="status">{location.state.notice}</p>}
       {methods.data?.password && needsToken && <p>{methods.data.local ?
@@ -125,6 +134,8 @@ export function AuthPage({ mode }: { mode: keyof typeof forms }) {
       </> : mode !== "login" && <Link to="/login">Back to sign in</Link>}</div>
       <Link className="caption" to="/privacy-policy">Privacy and retention</Link>
     </section>
+    <div className="auth-visual"><img src={journalCover} width="1000" height="1000" alt="" /></div>
+    </div>
   </main>;
 }
 

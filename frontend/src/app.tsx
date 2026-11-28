@@ -44,11 +44,11 @@ function AppLayout({ session }: { session: Session }) {
     </aside>
     <div className="workspace">
       <header className="topbar"><div className="mobile-brand"><Brand /></div>
-        <span className="workspace-label">{readOnly ? "Forecast preview" : session.user.demo ? "Synthetic demo" : "Academic prototype"}</span>
+        <span className="workspace-label">{readOnly ? "Cycle journal" : session.user.demo ? "Synthetic demo" : "Academic prototype"}</span>
         <div className="top-actions">
           <Link aria-label="Privacy policy" to="/privacy-policy"><CircleHelp size={20} /></Link>
           <Link aria-label={readOnly ? "Privacy" : "Settings"} className="avatar" to={readOnly ? "/privacy" : "/settings"}>
-            {session.user.demo ? "D" : session.user.email[0].toUpperCase()}
+            {session.user.demo && !readOnly ? "D" : session.user.email[0].toUpperCase()}
           </Link>
         </div>
       </header>
@@ -108,7 +108,7 @@ function Journal() {
           <Route path="/calendar" element={<CalendarPage readOnly={readOnly} />} />
           <Route path="/log" element={readOnly ? <PreviewPeriodLog /> : <LogPage />} />
           <Route path="/care" element={<CarePage readOnly={readOnly} />} />
-          <Route path="/insights" element={<InsightsPage />} />
+          <Route path="/insights" element={<InsightsPage preview={readOnly} />} />
         </Route>
       </Route>
     </Route>

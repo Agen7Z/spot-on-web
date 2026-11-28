@@ -3,6 +3,7 @@ import { CalendarDays, CloudSun, Heart, Plus, Sparkles, ThumbsDown, ThumbsUp, Tr
 import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import { usePreviewJournal } from "../preview-journal";
 import type { Care, CareItem, Dashboard, History, Insights, Page } from "../types";
 import { Empty, ErrorNotice, PageHeader, Pending, readableDay, SafetyNotice, titleCase } from "../ui";
 
@@ -113,7 +114,40 @@ function CareCard({ item, readOnly = false }: { item: CareItem; readOnly?: boole
 
 const number = (value: number | null, digits = 1) => value === null ? "—" : Intl.NumberFormat("en", { maximumFractionDigits: digits }).format(value);
 
-export function InsightsPage() {
+export function InsightsPage({ preview = false }: { preview?: boolean }) {
+  return preview ? <PreviewInsights /> : <SavedInsights />;
+}
+
+function PreviewInsights() {
+  const { periods } = usePreviewJournal();
+  const recent = [...periods].sort((a, b) => a.start.localeCompare(b.start)).slice(-7);
+  const rows = recent.slice(1).map((period, index) => ({
+    label: readableDay(period.start),
+    knownLength: (Date.parse(period.start) - Date.parse(recent[index].start)) / 86_400_000,
+  }));
+  const completed = periods.filter((period) => period.end).length;
+  return <>
+    <PageHeader title="Insights" description="See the intervals between the starts in your period log." />
+    {!rows.length ? <Empty title="Your patterns will appear here" text="Add three start dates to see how your recorded intervals compare." to="/home" /> : <>
+      <div className="metric-grid">
+        <div className="panel"><p className="eyebrow">Recent average</p><strong>{number(rows.reduce((sum, row) => sum + row.knownLength, 0) / rows.length)}</strong><p>days per recorded interval</p></div>
+        <div className="panel"><p className="eyebrow">Period starts</p><strong>{periods.length}</strong><p>in this tab’s log</p></div>
+        <div className="panel"><p className="eyebrow">Periods with an end date</p><strong>{completed}</strong><p>in this tab’s log</p></div>
+      </div>
+      <section className="panel"><h2>Recorded cycle lengths</h2><p>Days between up to the seven most recent recorded starts.</p>
+        <Suspense fallback={<Pending label="Loading chart…" />}><CycleChart rows={rows} /></Suspense>
+        <details><summary>Chart data</summary><table className="data-table">
+          <thead><tr><th scope="col">Period start</th><th scope="col">Interval in days</th></tr></thead>
+          <tbody>{rows.map((row, index) => <tr key={recent[index + 1].id}>
+            <td>{readableDay(recent[index + 1].start, { year: "numeric" })}</td><td>{row.knownLength}</td>
+          </tr>)}</tbody>
+        </table></details>
+      </section>
+    </>}
+  </>;
+}
+
+function SavedInsights() {
   const metrics = useQuery({ queryKey: ["insights"], queryFn: ({ signal }) => api<Insights>("/insights", { signal }) });
   const history = useQuery({ queryKey: ["history"], queryFn: ({ signal }) => api<Page<History>>("/cycles/history?limit=24", { signal }) });
   if (metrics.isPending || history.isPending) return <Pending />;
