@@ -30,7 +30,8 @@ function Calendar({ current }: { current: Dashboard }) {
   const periods = useQuery({ queryKey: ["periods", start, end], queryFn: ({ signal }) => api<Page<Period>>(`/periods${query}`, { signal }) });
   const logs = useQuery({ queryKey: ["daily", start, end], queryFn: ({ signal }) => api<Page<DailyLog>>(`/daily-logs${query}`, { signal }) });
   const isBleeding = (day: string) => periods.data?.items.some((period) =>
-    day <= current.local_date && day >= period.start_date && (!period.end_date || day <= period.end_date));
+    day <= current.local_date && day >= period.start_date &&
+    (period.end_unknown ? day === period.start_date : !period.end_date || day <= period.end_date));
   const isSpotting = (day: string) => logs.data?.items.some((log) => log.local_date === day && log.flow === "spotting");
   const isEstimated = (day: string) => current.prediction.window_start && current.prediction.window_end &&
     day >= current.prediction.window_start && day <= current.prediction.window_end;
@@ -81,7 +82,8 @@ function Calendar({ current }: { current: Dashboard }) {
     <section className="panel"><h2>Periods in view</h2>
       {periods.data?.items.length ? <ul className="record-list">{periods.data.items.map((period) =>
         <li key={period.id}><span><strong>{readableDay(period.start_date, { year: "numeric" })}</strong>
-        <small>{period.end_date ? `Ended ${readableDay(period.end_date)} · ${period.duration} days` : "Open episode"}</small></span>
+        <small>{period.end_date ? `Ended ${readableDay(period.end_date)} · ${period.duration} days` :
+          period.end_unknown ? "End date unknown" : "Open episode"}</small></span>
           <Link className="button secondary" to={`/log?tab=period&edit=${period.id}`}><PencilLine size={16} /> Edit</Link></li>)}</ul>
         : <p className="caption">No periods recorded in this calendar view.</p>}
     </section>
@@ -102,6 +104,7 @@ function PeriodFields({ today, period }: { today: string; period?: Period }) {
     mutationFn: (data: FormData) => api<Period>(period ? `/periods/${period.id}` : "/periods", {
       method: period ? "PATCH" : "POST",
       body: { start_date: data.get("start_date"), end_date: data.get("end_date") || null,
+        end_unknown: !data.get("end_date") && data.has("end_unknown"),
         history_gap: data.has("history_gap"), revision: period?.revision },
     }),
     onSuccess: refreshData,
@@ -116,12 +119,13 @@ function PeriodFields({ today, period }: { today: string; period?: Period }) {
     <button className="button secondary" onClick={() => save.reset()}>{period ? "Edit again" : "Log another period"}</button></div>
   </section>;
   return <section className="panel"><h2><Droplet size={20} /> {period ? "Edit period" : "Record bleeding"}</h2>
-    <p>Leave the end date blank if the period is ongoing. Record spotting in your daily check-in.</p>
+    <p>Leave the end date blank for an ongoing period. For an earlier period, you can mark the end date unknown.</p>
     <form className="form-stack" onSubmit={submit((data) => save.mutate(data))}>
       <div className="field-grid">
         <label>Start date<input name="start_date" type="date" max={today} defaultValue={period?.start_date ?? today} required /></label>
         <label>End date <small>Optional</small><input name="end_date" type="date" max={today} defaultValue={period?.end_date ?? ""} /></label>
       </div>
+      <label className="check"><input type="checkbox" name="end_unknown" defaultChecked={period?.end_unknown} /> End date unknown for an earlier period</label>
       <label className="check"><input type="checkbox" name="history_gap" defaultChecked={period?.history_gap} /> A period start may be missing before this one</label>
       <ErrorNotice error={save.error || remove.error} />
       <div className="actions"><button className="button primary" type="submit" disabled={save.isPending}>Save period</button>

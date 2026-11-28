@@ -46,7 +46,7 @@ def verify_password(stored: str, candidate: str) -> bool:
 
 
 def check_origin(request: Request) -> None:
-    configured = request.app.state.settings.app_origin
+    configured = request.app.state.settings.origin
     current = f"{request.url.scheme}://{request.url.netloc}"
     if request.headers.get("origin") != (configured or current):
         raise HTTPException(403, "This request must come from Spot-On.")
@@ -77,8 +77,7 @@ def create_session(request: Request, response: Response, db: Session, user: User
         httponly=True,
         samesite="strict",
         secure=(
-            request.app.state.settings.secure_cookies
-            or request.app.state.settings.environment == "production"
+            request.app.state.settings.secure_cookies or not request.app.state.settings.local_mode
         ),
         path="/api",
     )
@@ -103,7 +102,7 @@ def authenticate(request: Request, db: Db) -> tuple[User, BrowserSession]:
         ):
             raise HTTPException(403, "Refresh the page and try again.")
     user = db.get(User, session.user_id)
-    if not user:
+    if not user or not request.app.state.settings.permits_account(user.email):
         raise HTTPException(401, "Sign in to continue.")
     if instant - session.last_seen_at > timedelta(minutes=5):
         session.last_seen_at = instant

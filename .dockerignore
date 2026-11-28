@@ -1,0 +1,16 @@
+.git
+.github
+.cache
+.env
+.env.*
+**/.env
+**/.env.*
+**/.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/dist
+**/test-results
+**/playwright-report
+docs

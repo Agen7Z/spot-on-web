@@ -59,7 +59,7 @@ def insights(user: Tracker, db: Db) -> dict:
 
 @router.post("/auth/demo", dependencies=[Depends(check_origin)])
 def demo(request: Request, response: Response, db: Db) -> dict:
-    if request.app.state.settings.environment == "production":
+    if not request.app.state.settings.local_mode:
         raise HTTPException(404)
     throttle(request, db, "demo", limit=20)
     user = new_user(db, f"demo-{uuid4().hex[:12]}@example.com", dummy_hash(), demo=True)

@@ -24,18 +24,18 @@ class Confirmation(BaseModel):
 
 
 def confirm(data: Confirmation, request: Request, db: Db, actor: Actor) -> None:
-    user, _ = actor
+    user, session = actor
     throttle(request, db, "reauth", str(user.id))
     lock_account(db, user)
     db.refresh(user)
-    matches = (
-        data.password == "DELETE DEMO"
-        if user.demo
-        else verify_password(
-            user.password_hash,
-            data.password,
-        )
-    )
+    if user.demo:
+        matches = data.password == "DELETE DEMO"
+    elif user.google_subject:
+        if session.created_at + timedelta(minutes=15) <= now():
+            raise HTTPException(403, "Sign in with Google again to confirm this action.")
+        matches = data.password == "CONFIRM"
+    else:
+        matches = verify_password(user.password_hash, data.password)
     if not matches:
         raise HTTPException(403, "Confirmation did not match.")
 

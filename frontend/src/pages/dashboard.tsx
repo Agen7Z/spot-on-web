@@ -133,7 +133,7 @@ export function InsightsPage() {
       <Suspense fallback={<Pending label="Loading chart…" />}><CycleChart rows={rows} /></Suspense>
       <details><summary>Chart data</summary><table className="data-table"><thead><tr><th scope="col">Start</th><th scope="col">Interval</th><th scope="col">Bleeding</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.start_date}><td>{readableDay(row.start_date, { year: "numeric" })}</td>
-          <td>{row.history_gap ? "Marked gap" : number(row.length)}</td><td>{row.duration === null ? "Open" : row.duration}</td></tr>)}</tbody></table></details>
+          <td>{row.history_gap ? "Marked gap" : number(row.length)}</td><td>{row.duration ?? (row.end_unknown ? "Unknown" : "Open")}</td></tr>)}</tbody></table></details>
     </section> : <Empty title="More history is needed" text="Add at least two period starts to see cycle lengths." to="/log?tab=period" />}
     <div className="card-grid">
       <section className="panel"><h2>Pattern observations</h2>

@@ -17,6 +17,7 @@ class OnboardingInput(BaseModel):
     usual_cycle_days: int | None = Field(default=None, ge=15, le=120)
     reminders_enabled: bool = False
     first_period: PeriodInput | None = None
+    previous_periods: list[PeriodInput] = Field(default_factory=list, max_length=3)
 
 
 @router.post("/onboarding")
@@ -33,9 +34,12 @@ def onboard(data: OnboardingInput, actor: Actor, db: Db) -> dict:
     if preferences.reminders_enabled != data.reminders_enabled:
         preferences.reminders_enabled = data.reminders_enabled
         db.add(Consent(user_id=user.id, purpose="reminders", granted=data.reminders_enabled))
-    if data.first_period:
-        validate_range(data.first_period, user, db)
-        db.add(Period(user_id=user.id, **data.first_period.model_dump()))
+    if data.first_period and data.previous_periods:
+        raise HTTPException(400, "Use one format to submit earlier periods.")
+    periods = [data.first_period] if data.first_period else data.previous_periods
+    for episode in sorted(periods, key=lambda item: item.start_date):
+        validate_range(episode, user, db)
+        db.add(Period(user_id=user.id, **episode.model_dump()))
     refresh_tracking(db, user)
     db.commit()
     return session_payload(db, user, session)

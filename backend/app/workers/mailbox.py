@@ -15,7 +15,7 @@ def main() -> None:
     parser.add_argument("email")
     args = parser.parse_args()
     settings = get_settings()
-    if settings.environment == "production":
+    if not settings.local_mode:
         parser.error("The fake mailbox is available only in local mode.")
     engine = make_engine(settings)
     if engine is None:

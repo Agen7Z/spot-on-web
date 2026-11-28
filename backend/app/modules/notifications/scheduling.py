@@ -32,7 +32,7 @@ def valid_prediction(db: Db, user: User, prediction: Prediction) -> bool:
         and not profile.cycle_context
         and prefs.reminders_enabled
         and anchor
-        and anchor.end_date
+        and (anchor.end_date or anchor.end_unknown)
         and not prediction.superseded_at
         and prediction.predicted_start
         and prediction.uncertainty in {"estimated", "limited_history"}

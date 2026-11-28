@@ -77,3 +77,4 @@ For hot reload, start only PostgreSQL with `docker compose up -d --wait db`. Fro
 - [Architecture](docs/ARCHITECTURE.md), [API](docs/API.md), and [decisions](docs/DECISIONS.md)
 - [Algorithms and benchmark](docs/ALGORITHMS.md), [threat model](docs/SECURITY.md), and [medical scope](docs/MEDICAL_SAFETY.md)
 - [Private release and deployment gates](docs/DEPLOYMENT.md)
+- [Render classroom deployment and account verification](docs/RENDER.md)

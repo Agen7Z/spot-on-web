@@ -5,6 +5,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
+from app.modules.accounts.email import deliver_code
 from app.modules.accounts.models import (
     AuthToken,
     BrowserSession,
@@ -67,7 +68,7 @@ def throttle(request: Request, db: Db, scope: str, identity: str = "", limit: in
     db.commit()
 
 
-def issue_token(db: Db, user: User, purpose: str, lifetime: timedelta) -> None:
+def issue_token(request: Request, db: Db, user: User, purpose: str, lifetime: timedelta) -> None:
     token = token_urlsafe(32)
     db.execute(
         update(AuthToken)
@@ -85,7 +86,12 @@ def issue_token(db: Db, user: User, purpose: str, lifetime: timedelta) -> None:
         )
     )
     subject = "Verify your Spot-On email" if purpose == "verify" else "Reset your Spot-On password"
-    db.add(Mail(user_id=user.id, purpose=purpose, subject=subject, body=token))
+    settings = request.app.state.settings
+    if settings.local_mode:
+        db.add(Mail(user_id=user.id, purpose=purpose, subject=subject, body=token))
+    db.commit()
+    if not settings.local_mode:
+        deliver_code(settings, user.email, purpose, subject, token)
 
 
 def consume_token(db: Db, token: str, purpose: str) -> User:
@@ -123,50 +129,88 @@ def new_user(db: Db, email: str, password_hash: str, *, demo: bool = False) -> U
 def session_payload(db: Db, user: User, session: BrowserSession) -> dict:
     profile = db.get(Profile, user.id)
     return {
-        "user": {"id": user.id, "email": user.email, "demo": user.demo},
+        "user": {
+            "id": user.id,
+            "email": user.email,
+            "demo": user.demo,
+            "login_method": "google" if user.google_subject else "password",
+        },
         "csrf_token": session.csrf,
         "onboarded": bool(profile and profile.adult_confirmed),
     }
 
 
-@auth.post("/register", status_code=202, dependencies=[Depends(check_origin)])
+def password_auth(request: Request) -> None:
+    if not request.app.state.settings.password_enabled:
+        raise HTTPException(404)
+
+
+@auth.get("/methods")
+def auth_methods(request: Request) -> dict:
+    settings = request.app.state.settings
+    return {
+        "google": settings.google_enabled,
+        "password": settings.password_enabled,
+        "local": settings.local_mode,
+    }
+
+
+def code_message(request: Request, purpose: str) -> dict:
+    location = "the local mailbox" if request.app.state.settings.local_mode else "your email"
+    return {"message": f"If eligible, a {purpose} code is available in {location}."}
+
+
+password_write = [Depends(check_origin), Depends(password_auth)]
+
+
+@auth.post("/register", status_code=202, dependencies=password_write)
 def register(data: Credentials, request: Request, db: Db) -> dict:
     email = data.email.casefold()
     throttle(request, db, "register", email)
     hashed = hasher.hash(data.password)
+    message = code_message(request, "verification")
+    if not request.app.state.settings.permits_account(email):
+        return message
     try:
         user = db.scalar(select(User).where(User.email == email).with_for_update())
         if user is None:
             user = new_user(db, email, hashed)
         elif user.verified_at:
-            return {"message": "If eligible, a verification code is available in local mail."}
+            return message
         else:
             user.password_hash = hashed
-        issue_token(db, user, "verify", timedelta(hours=24))
-        db.commit()
+        issue_token(request, db, user, "verify", timedelta(hours=24))
     except IntegrityError:
         db.rollback()
-    return {"message": "If eligible, a verification code is available in local mail."}
+    return message
 
 
-@auth.post("/verify-email", dependencies=[Depends(check_origin)])
+@auth.post("/verify-email", dependencies=password_write)
 def verify(data: VerifyInput, request: Request, db: Db) -> dict:
     throttle(request, db, "verify")
     user = consume_token(db, data.token, "verify")
-    if not verify_password(user.password_hash, data.password):
+    if not request.app.state.settings.permits_account(user.email) or not verify_password(
+        user.password_hash, data.password
+    ):
         raise HTTPException(400, "This code or registration password is invalid.")
     user.verified_at = now()
     db.commit()
     return {"message": "Email verified. You can now sign in."}
 
 
-@auth.post("/login", dependencies=[Depends(check_origin)])
+@auth.post("/login", dependencies=password_write)
 def login(data: Credentials, request: Request, response: Response, db: Db) -> dict:
     email = data.email.casefold()
     throttle(request, db, "login", email)
     user = db.scalar(select(User).where(User.email == email).with_for_update())
     valid = verify_password(user.password_hash if user else dummy_hash(), data.password)
-    if not valid or not user or not user.verified_at:
+    if (
+        not valid
+        or not user
+        or not user.verified_at
+        or user.google_subject
+        or not request.app.state.settings.permits_account(email)
+    ):
         raise HTTPException(401, "The credentials are invalid or the account is unverified.")
     if hasher.check_needs_rehash(user.password_hash):
         user.password_hash = hasher.hash(data.password)
@@ -174,21 +218,28 @@ def login(data: Credentials, request: Request, response: Response, db: Db) -> di
     return session_payload(db, user, session)
 
 
-@auth.post("/forgot-password", status_code=202, dependencies=[Depends(check_origin)])
+@auth.post("/forgot-password", status_code=202, dependencies=password_write)
 def forgot(data: EmailInput, request: Request, db: Db) -> dict:
     email = data.email.casefold()
     throttle(request, db, "recover", email)
     user = db.scalar(select(User).where(User.email == email).with_for_update())
-    if user and user.verified_at and not user.demo:
-        issue_token(db, user, "reset", timedelta(minutes=30))
-        db.commit()
-    return {"message": "If eligible, a reset code is available in local mail."}
+    if (
+        user
+        and user.verified_at
+        and not user.demo
+        and not user.google_subject
+        and request.app.state.settings.permits_account(email)
+    ):
+        issue_token(request, db, user, "reset", timedelta(minutes=30))
+    return code_message(request, "reset")
 
 
-@auth.post("/reset-password", dependencies=[Depends(check_origin)])
+@auth.post("/reset-password", dependencies=password_write)
 def reset(data: ResetInput, request: Request, db: Db) -> dict:
     throttle(request, db, "reset")
     user = consume_token(db, data.token, "reset")
+    if user.google_subject or not request.app.state.settings.permits_account(user.email):
+        raise HTTPException(400, "This code is invalid or expired.")
     user.password_hash = hasher.hash(data.password)
     db.execute(
         update(BrowserSession).where(BrowserSession.user_id == user.id).values(revoked_at=now())

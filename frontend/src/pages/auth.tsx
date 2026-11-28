@@ -1,13 +1,21 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { CalendarDays, Heart, ShieldCheck, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, saveSession } from "../api";
 import type { Session } from "../types";
-import { Brand, ErrorNotice, submit } from "../ui";
+import { Brand, ErrorNotice, Pending, submit } from "../ui";
+
+function useAuthMethods() {
+  return useQuery({
+    queryKey: ["auth-methods"],
+    queryFn: ({ signal }) => api<{ google: boolean; password: boolean; local: boolean }>("/auth/methods", { signal }),
+  });
+}
 
 export function Landing({ session }: { session: Session | null }) {
   const navigate = useNavigate();
+  const methods = useAuthMethods();
   const demo = useMutation({
     mutationFn: () => api<Session>("/auth/demo", { method: "POST" }),
     onSuccess: (data) => { saveSession(data); navigate("/home"); },
@@ -25,12 +33,12 @@ export function Landing({ session }: { session: Session | null }) {
         <h1>Understand your cycle. <em>Prepare for your needs.</em></h1>
         <p>Record periods and symptoms, see how patterns change, and plan ahead with estimated windows that show their uncertainty.</p>
         <div className="actions">
-          <Link className="button primary" to={session ? "/home" : "/register"}>
-            {session ? "Open your tracker" : "Create an account"}
+          <Link className="button primary" to={session ? "/home" : methods.data?.password ? "/register" : "/login"}>
+            {session ? "Open your tracker" : methods.data?.password ? "Create an account" : "Sign in"}
           </Link>
-          <button className="button secondary" disabled={demo.isPending} type="button" onClick={() => demo.mutate()}>
+          {methods.data?.local && <button className="button secondary" disabled={demo.isPending} type="button" onClick={() => demo.mutate()}>
             {demo.isPending ? "Starting demo…" : "Try synthetic demo"}
-          </button>
+          </button>}
         </div>
         <ErrorNotice error={demo.error} />
         <p className="caption">Academic prototype for adults. Use synthetic records. Calendar estimates have no clinical validation.</p>
@@ -58,6 +66,7 @@ const forms = {
 
 export function AuthPage({ mode }: { mode: keyof typeof forms }) {
   const navigate = useNavigate();
+  const methods = useAuthMethods();
   const form = forms[mode];
   const mutation = useMutation({
     mutationFn: (data: FormData) => api<Session & { message?: string }>(`/auth/${form.path}`, {
@@ -73,26 +82,43 @@ export function AuthPage({ mode }: { mode: keyof typeof forms }) {
     },
   });
   const location = useLocation();
+  const googleResult = new URLSearchParams(location.search).get("google");
+  const googleMessage = googleResult === "invite" ? "This Google account is outside the classroom invite list." :
+    googleResult === "existing" ? "This email already has a password account. Sign in with your password." :
+    googleResult === "unavailable" ? "Google sign-in could not be completed. Try again." : null;
   const needsEmail = ["login", "register", "forgot"].includes(mode);
   const needsPassword = ["login", "register", "verify", "reset"].includes(mode);
   const needsToken = mode === "verify" || mode === "reset";
   return <main className="public-shell"><Brand />
     <section className="panel auth-panel">
       <h1>{form.title}</h1>
+      {googleMessage && <p className="notice error" role="alert">{googleMessage}</p>}
+      {methods.isPending && <Pending label="Loading sign-in options…" />}
+      <ErrorNotice error={methods.error} retry={() => void methods.refetch()} />
+      {methods.data?.google && ["login", "register"].includes(mode) &&
+        <a className="button primary" href="/api/v1/auth/google/start">Continue with Google</a>}
+      {methods.data && !methods.data.password && (
+        <p>{methods.data.google ? "Use your invited Google account to open the classroom journal." :
+          "Classroom sign-in is being set up."}</p>
+      )}
       {location.state?.notice && <p className="notice success" role="status">{location.state.notice}</p>}
-      {needsToken && <p>Retrieve the code from the local fake mailbox using the command in the project README.</p>}
-      {mode === "register" && <p>Use a synthetic email and a passphrase of at least 12 characters.</p>}
-      <form className="form-stack" key={mode} onSubmit={submit((data) => mutation.mutate(data))}>
+      {methods.data?.password && needsToken && <p>{methods.data.local ?
+        "Retrieve the code from the local fake mailbox using the command in the project README." :
+        "Check your inbox for the Spot-On code."}</p>}
+      {methods.data?.password && mode === "register" && <p>{methods.data.local ?
+        "Use a synthetic email and a passphrase of at least 12 characters." :
+        "Use your invited email address and a passphrase of at least 12 characters."}</p>}
+      {methods.data?.password && <form className="form-stack" key={mode} onSubmit={submit((data) => mutation.mutate(data))}>
         {needsEmail && <label>Email address<input name="email" type="email" autoComplete="email" required /></label>}
         {needsPassword && <label>Password<input name="password" type="password" minLength={12} maxLength={128}
           autoComplete={mode === "login" || mode === "verify" ? "current-password" : "new-password"} required /></label>}
         {needsToken && <label>{mode === "verify" ? "Verification code" : "Reset code"}<input name="token" autoComplete="one-time-code" required /></label>}
         <ErrorNotice error={mutation.error} />
         <button className="button primary" disabled={mutation.isPending} type="submit">{mutation.isPending ? "Working…" : form.action}</button>
-      </form>
-      <div className="form-links">{mode === "login" ? <>
+      </form>}
+      <div className="form-links">{mode === "login" && methods.data?.password ? <>
         <Link to="/forgot">Forgot password?</Link><Link to="/register">Create an account</Link>
-      </> : <Link to="/login">Back to sign in</Link>}</div>
+      </> : mode !== "login" && <Link to="/login">Back to sign in</Link>}</div>
       <Link className="caption" to="/privacy-policy">Privacy and retention</Link>
     </section>
   </main>;
@@ -112,8 +138,11 @@ export function Onboarding({ session }: { session: Session }) {
         },
         usual_cycle_days: Number(data.get("usual_cycle_days")) || null,
         reminders_enabled: data.has("reminders_enabled"),
-        first_period: data.get("start_date")
-          ? { start_date: data.get("start_date"), end_date: data.get("end_date") || null } : null,
+        previous_periods: [1, 2, 3].flatMap((index) => {
+          const start = data.get(`start_date_${index}`);
+          const end = data.get(`end_date_${index}`);
+          return start || end ? [{ start_date: start, end_date: end || null, end_unknown: !end }] : [];
+        }),
       },
     }),
     onSuccess: (data) => { saveSession(data); navigate("/home", { replace: true }); },
@@ -127,10 +156,15 @@ export function Onboarding({ session }: { session: Session }) {
         <label>Usual cycle length <small>Optional</small><input name="usual_cycle_days" type="number" min={15} max={120} /></label>
         <label>Cycle context <small>Optional</small><ContextSelect /></label>
       </div>
-      <details><summary>Add an earlier period</summary><div className="field-grid">
-        <label>Start date<input name="start_date" type="date" /></label>
-        <label>End date<input name="end_date" type="date" /></label>
-      </div></details>
+      <details><summary>Add up to three earlier periods</summary>
+        <p>Enter the dates bleeding started. Leave an end date blank if you don’t remember it.</p>
+        {[1, 2, 3].map((index) => <fieldset key={index}><legend>Earlier period {index}</legend>
+          <div className="field-grid">
+            <label>Start date<input name={`start_date_${index}`} type="date" /></label>
+            <label>End date<input name={`end_date_${index}`} type="date" /></label>
+          </div>
+        </fieldset>)}
+      </details>
       <label className="check"><input type="checkbox" name="tracking_only" /> Track without cycle estimates</label>
       <label className="check"><input type="checkbox" name="reminders_enabled" /> Enable quiet demo reminders two days before an eligible estimate</label>
       <label className="check"><input type="checkbox" name="adult_confirmed" required /> I am 18 or older</label>

@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: spot-on-classroom
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.render
+    healthCheckPath: /api/v1/health/ready
+    envVars:
+      - key: SPOT_ON_ENVIRONMENT
+        value: classroom
+      - key: SPOT_ON_DATABASE_URL
+        fromDatabase:
+          name: spot-on-classroom-db
+          property: connectionString
+      - key: SPOT_ON_CLASSROOM_EMAILS
+        sync: false
+      - key: SPOT_ON_OAUTH_SESSION_SECRET
+        generateValue: true
+
+databases:
+  - name: spot-on-classroom-db
+    plan: free
+    ipAllowList: []

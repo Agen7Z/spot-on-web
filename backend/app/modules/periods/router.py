@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import and_, func, or_, select
 
 from app.modules.accounts.models import User
 from app.modules.accounts.router import lock_account
@@ -18,6 +18,7 @@ router = APIRouter(prefix="/api/v1/periods", tags=["periods"])
 class PeriodInput(BaseModel):
     start_date: date
     end_date: date | None = None
+    end_unknown: bool = False
     history_gap: bool = False
 
 
@@ -34,6 +35,7 @@ def period_payload(period: Period) -> dict:
         "id": period.id,
         "start_date": period.start_date,
         "end_date": period.end_date,
+        "end_unknown": period.end_unknown,
         "history_gap": period.history_gap,
         "duration": duration(period),
         "revision": period.revision,
@@ -53,15 +55,27 @@ def validate_range(data: PeriodInput, user: User, db: Db, editing: UUID | None =
         raise HTTPException(400, "Recorded dates cannot be in the future.")
     if data.end_date and data.end_date < data.start_date:
         raise HTTPException(400, "End date must be on or after the start date.")
+    if data.end_unknown and data.end_date:
+        raise HTTPException(400, "Choose either an end date or an unknown end.")
+    if data.end_unknown and data.start_date == today:
+        raise HTTPException(400, "Use an open period for bleeding that started today.")
     query = select(Period.id).where(
         Period.user_id == user.id,
         Period.id != editing,
-        or_(Period.end_date.is_(None), Period.end_date >= data.start_date),
+        reaches_date(data.start_date),
     )
-    if data.end_date:
-        query = query.where(Period.start_date <= data.end_date)
+    recorded_end = data.start_date if data.end_unknown else data.end_date
+    if recorded_end:
+        query = query.where(Period.start_date <= recorded_end)
     if db.scalar(query.limit(1)) is not None:
         raise HTTPException(409, "These dates overlap a period. Check for an open episode.")
+
+
+def reaches_date(day: date):
+    return or_(
+        and_(Period.end_date.is_(None), ~Period.end_unknown),
+        func.coalesce(Period.end_date, Period.start_date) >= day,
+    )
 
 
 @router.get("")
@@ -77,7 +91,7 @@ def list_periods(
         raise HTTPException(400, "Choose a valid date range.")
     query = select(Period).where(Period.user_id == user.id)
     if start:
-        query = query.where(or_(Period.end_date.is_(None), Period.end_date >= start))
+        query = query.where(reaches_date(start))
     if end:
         query = query.where(Period.start_date <= end)
     rows = list(

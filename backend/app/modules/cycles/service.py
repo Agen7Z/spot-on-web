@@ -75,7 +75,11 @@ def cycle_view(db: Db, user: User) -> dict:
     bleeding = bool(
         latest
         and latest.start_date <= today
-        and (latest.end_date is None or latest.end_date >= today)
+        and (
+            latest.start_date == today
+            if latest.end_unknown
+            else latest.end_date is None or latest.end_date >= today
+        )
     )
     return {
         "local_date": today,
@@ -107,6 +111,7 @@ def history_view(periods: list[Period]) -> list[dict]:
                 else None,
                 "length": (period.start_date - previous).days if previous else None,
                 "history_gap": period.history_gap,
+                "end_unknown": period.end_unknown,
             }
         )
         previous = period.start_date

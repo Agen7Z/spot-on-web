@@ -1,5 +1,5 @@
 export type Session = {
-  user: { id: string; email: string; demo: boolean };
+  user: { id: string; email: string; demo: boolean; login_method: "google" | "password" };
   csrf_token: string;
   onboarded: boolean;
 };
@@ -14,7 +14,7 @@ export type Phase = {
 };
 export type Period = {
   id: string; start_date: string; end_date: string | null; revision: number;
-  history_gap: boolean; duration: number | null;
+  history_gap: boolean; end_unknown: boolean; duration: number | null;
 };
 export type Symptom = { slug: string; name: string };
 export type SymptomEntry = {
@@ -52,5 +52,5 @@ export type Insights = {
   missing_history_count: number; symptoms: { name: string; count: number }[];
   accuracy: { count: number; mae: number; window_coverage: number; mean_width: number } | null;
 };
-export type History = { start_date: string; duration: number | null; length: number | null; history_gap: boolean };
+export type History = { start_date: string; duration: number | null; length: number | null; history_gap: boolean; end_unknown: boolean };
 export type Consent = { purpose: string; policy_version: string; granted: boolean; created_at: string };

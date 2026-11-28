@@ -25,3 +25,12 @@ Verification is local to this workstation and Docker environment. No hosted GitH
 ## Release boundary
 
 The local academic demo runs with generated credentials and fake email. See [deployment and operations](DEPLOYMENT.md) for private release setup, owner-controlled integrations, and the public release gates.
+
+## Render classroom and account verification
+
+The [Render deployment guide](RENDER.md) covers the invite list and owner setup for Google sign-in or emailed codes. Classroom mode uses HTTPS cookies and requires invited addresses for sign-in.
+
+- PostgreSQL and Python verification passed 25 tests. The Google test substitutes a locally signed ID token for Google's response and exercises Authlib's real state, nonce, and signature checks. The Resend test substitutes the sending HTTP endpoint and confirms code verification without fake mailbox storage.
+- Desktop and mobile Chromium verification passed ten tests. Signup and onboarding now include three historical start dates with unknown ends and produce a forecast from two intervals. Lint, type checks, three frontend unit tests, and the Linux Docker build passed.
+- The Render image started successfully in a loopback container using disposable PostgreSQL and a plain `postgresql://` URL. Startup migrations, database readiness, the SPA deep link, and HTTPS response headers were checked.
+- Cloud provisioning, a live Google login, and inbox delivery remain to be verified with the project's Render service and provider credentials.

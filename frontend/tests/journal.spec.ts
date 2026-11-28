@@ -88,10 +88,14 @@ test("registers, verifies fake mail and finishes onboarding", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Set up your journal" })).toBeVisible();
   await page.getByLabel("Timezone").fill("Asia/Kathmandu");
   await page.getByLabel("Usual cycle length").fill("29");
-  await page.getByLabel("Track without cycle estimates").check();
+  await page.getByText("Add up to three earlier periods").click();
+  for (const [index, days] of [68, 40, 12].entries()) {
+    const date = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    await page.getByRole("group", { name: `Earlier period ${index + 1}` }).getByLabel("Start date").fill(date);
+  }
   await page.getByLabel("I am 18 or older").check();
   await page.getByLabel("I agree to the local storage of my synthetic tracking data").check();
   await page.getByRole("button", { name: "Open journal" }).click();
   await expect(page.getByRole("heading", { name: "Your cycle at a glance" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Timing uncertain" })).toBeVisible();
+  await expect(page.getByText("Based on 2 logged cycle intervals. The window is a heuristic estimate.")).toBeVisible();
 });

@@ -11,12 +11,16 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException
+from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import Response
 
 from app.core.config import Settings, get_settings
 from app.core.errors import APIError, error_response, http_error, validation_error
 from app.core.middleware import BodyLimit
+from app.core.spa import CSP, mount_journal
 from app.db.session import make_engine
+from app.modules.accounts.google import google_client
+from app.modules.accounts.google import router as google_router
 from app.modules.accounts.router import router as accounts_router
 from app.modules.checkins.router import router as checkins_router
 from app.modules.cycles.router import router as cycles_router
@@ -60,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         engine = make_engine(config)
         application.state.settings = config
+        application.state.google = google_client(config) if config.google_enabled else None
         application.state.engine = engine
         application.state.session_factory = sessionmaker(bind=engine, expire_on_commit=False)
         try:
@@ -68,7 +73,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if engine is not None:
                 engine.dispose()
 
-    public_docs = config.environment != "production"
+    public_docs = config.local_mode
     application = FastAPI(
         title="Spot-On",
         version="0.1.0",
@@ -80,8 +85,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.add_exception_handler(HTTPException, http_error)
     application.add_exception_handler(RequestValidationError, validation_error)
     application.add_middleware(BodyLimit)
+    if config.google_enabled:
+        application.add_middleware(
+            SessionMiddleware,
+            secret_key=config.oauth_session_secret.get_secret_value(),
+            session_cookie="spot_on_oauth",
+            max_age=600,
+            same_site="lax",
+            path="/api/v1/auth/google",
+            https_only=config.secure_cookies or not config.local_mode,
+        )
     application.include_router(health)
     application.include_router(accounts_router)
+    application.include_router(google_router)
     application.include_router(cycles_router)
     application.include_router(checkins_router)
     application.include_router(notifications_router)
@@ -90,6 +106,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(periods_router)
     application.include_router(privacy_router)
     application.include_router(recommendations_router)
+    if config.frontend_dir:
+        mount_journal(application, config.frontend_dir)
 
     @application.middleware("http")
     async def response_metadata(
@@ -104,6 +122,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["X-Request-ID"] = request.state.request_id
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
+        if not config.local_mode:
+            response.headers["Content-Security-Policy"] = CSP
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
     return application
