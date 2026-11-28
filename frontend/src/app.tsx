@@ -7,6 +7,7 @@ import { checkReadiness } from "./health";
 import { AuthPage, Landing, Onboarding, Unsubscribe } from "./pages/auth";
 import { CalendarPage } from "./pages/calendar";
 import { CarePage, DashboardPage, InsightsPage } from "./pages/dashboard";
+import { ForecastPreviewPage } from "./pages/forecast-preview";
 import { LogPage } from "./pages/log";
 import { PrivacyPage, PrivacyPolicy, SettingsPage } from "./pages/settings";
 import type { Session } from "./types";
@@ -31,7 +32,8 @@ function AppLayout({ session }: { session: Session }) {
     <aside className="sidebar">
       <Brand />
       <nav aria-label="Main navigation" className="navigation">
-        {tabs.filter(({ to }) => !readOnly || to !== "/log").map(({ to, label, icon: Icon }) => <NavLink key={to} to={to}><Icon size={19} />{label}</NavLink>)}
+        {tabs.filter(({ to }) => !readOnly || to !== "/log").map(({ to, label, icon: Icon }) =>
+          <NavLink key={to} to={to}><Icon size={19} />{readOnly && to === "/home" ? "Forecast" : label}</NavLink>)}
       </nav>
       <div className="sidebar-bottom">
         <NavLink className="settings-link" to={readOnly ? "/privacy" : "/settings"}><Settings size={18} /> {readOnly ? "Privacy" : "Settings"}</NavLink>
@@ -40,7 +42,7 @@ function AppLayout({ session }: { session: Session }) {
     </aside>
     <div className="workspace">
       <header className="topbar"><div className="mobile-brand"><Brand /></div>
-        <span className="workspace-label">{session.user.demo ? "Synthetic demo" : "Academic prototype"}</span>
+        <span className="workspace-label">{readOnly ? "Forecast preview" : session.user.demo ? "Synthetic demo" : "Academic prototype"}</span>
         <div className="top-actions">
           <Link aria-label="Privacy policy" to="/privacy-policy"><CircleHelp size={20} /></Link>
           <Link aria-label={readOnly ? "Privacy" : "Settings"} className="avatar" to={readOnly ? "/privacy" : "/settings"}>
@@ -100,7 +102,7 @@ function Journal() {
         <Route path="/settings" element={readOnly ? <Navigate to="/privacy" replace /> : <SettingsPage session={session!} />} />
         <Route path="/privacy" element={<PrivacyPage session={session!} />} />
         <Route element={<Guard session={session} />}>
-          <Route path="/home" element={<DashboardPage readOnly={readOnly} />} />
+          <Route path="/home" element={readOnly ? <ForecastPreviewPage /> : <DashboardPage />} />
           <Route path="/calendar" element={<CalendarPage readOnly={readOnly} />} />
           <Route path="/log" element={readOnly ? <Navigate to="/home" replace /> : <LogPage />} />
           <Route path="/care" element={<CarePage readOnly={readOnly} />} />

@@ -38,3 +38,5 @@ The [Render deployment guide](RENDER.md) covers the invite list and owner setup 
 ### Public Google demo
 
 Added opt-in public Google access for a sample-only journal. The classroom invite list remains the default. Local verification passed 26 backend tests and 12 Chromium tests, including account creation for an unlisted Google identity, blocked edits, and the desktop and mobile Google button. The live Google flow still needs a browser check on the deployed service.
+
+The public home now calculates a forecast from three entered period starts using the limited-history rule. It keeps the form in memory and clears on exit. Verified with 26 backend, seven frontend unit, and 14 Chromium tests. Desktop and mobile browser checks exercise the calculated date, verify that the forecast sends no API data or browser storage writes, and confirm that a reload clears the form.

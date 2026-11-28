@@ -12,7 +12,7 @@ function useDashboard() {
   return useQuery({ queryKey: ["dashboard"], queryFn: ({ signal }) => api<Dashboard>("/dashboard", { signal }) });
 }
 
-export function DashboardPage({ readOnly = false }: { readOnly?: boolean }) {
+export function DashboardPage() {
   const query = useDashboard();
   if (query.isPending) return <Pending />;
   if (query.error) return <ErrorNotice error={query.error} retry={() => void query.refetch()} />;
@@ -22,7 +22,7 @@ export function DashboardPage({ readOnly = false }: { readOnly?: boolean }) {
   ) : null;
   return <>
     <PageHeader title="Your cycle at a glance" description={readableDay(local_date, { weekday: "long", month: "long", year: "numeric" })}
-      action={!readOnly && <Link className="button primary" to="/log"><Plus size={18} /> Log today</Link>} />
+      action={<Link className="button primary" to="/log"><Plus size={18} /> Log today</Link>} />
     <SafetyNotice safety={care.safety} />
     <div className="dashboard-grid">
       <section className="panel forecast">
@@ -51,7 +51,7 @@ export function DashboardPage({ readOnly = false }: { readOnly?: boolean }) {
         <h2>Today’s check-in</h2>
         <p>{checkin ? checkin.no_symptoms ? "You recorded a check-in with no symptoms." : "You have a saved check-in for today." :
           "Take a moment to notice how you’re feeling."}</p>
-        {!readOnly && <Link className="button secondary" to="/log">{checkin ? "Edit check-in" : "Start check-in"}</Link>}
+        <Link className="button secondary" to="/log">{checkin ? "Edit check-in" : "Start check-in"}</Link>
       </section>
       <section className="panel"><div className="feature-icon sage"><TrendingUp size={22} /></div>
         <h2>Recorded history</h2>
@@ -61,7 +61,7 @@ export function DashboardPage({ readOnly = false }: { readOnly?: boolean }) {
     </div>
     {!care.safety && care.items.length > 0 && <section>
       <div className="card-heading"><h2>Care for today</h2><Link to="/care">All suggestions</Link></div>
-      <div className="card-grid">{care.items.slice(0, 2).map((item) => <CareCard key={item.id} item={item} readOnly={readOnly} />)}</div>
+      <div className="card-grid">{care.items.slice(0, 2).map((item) => <CareCard key={item.id} item={item} />)}</div>
     </section>}
   </>;
 }
@@ -92,7 +92,7 @@ export function CarePage({ readOnly = false }: { readOnly?: boolean }) {
   </>;
 }
 
-function CareCard({ item, readOnly }: { item: CareItem; readOnly: boolean }) {
+function CareCard({ item, readOnly = false }: { item: CareItem; readOnly?: boolean }) {
   const feedback = useMutation({ mutationFn: (helpful: boolean) => api("/recommendations/feedback", {
     method: "POST", body: { content_id: item.id, helpful },
   }) });

@@ -29,7 +29,7 @@ Spot-On requests only the `openid email` scopes. It checks the verified email an
 
 ### Open the sample demo to any Google account
 
-Use this option for a shareable college demonstration. Visitors sign in from **Continue with Google** on the home page and get their own preloaded, read-only sample journal. The demo stores a pseudonymous Google identifier, and visitors can delete their demo account. Editable journals use the separate classroom configuration.
+Use this option for a shareable college demonstration. Visitors sign in from **Continue with Google**, enter three period starts, and see a next-start estimate and date window. The forecast runs in the browser without sending or saving the entered dates. Refreshing or leaving the forecast clears the form. Calendar, Care, and Insights show a separate read-only sample journal. The demo stores a pseudonymous Google identifier, and visitors can delete their demo account. Editable journals use the separate classroom configuration.
 
 1. In **Google Auth Platform → Audience**, use **External** and choose **Publish app** to make the OAuth client available to Google accounts generally. With identity-only scopes, Google also documents a test-list exception. Use the publishing status and branding controls in Google's console for your project. [Google OAuth audience](https://support.google.com/cloud/answer/15549945)
 2. Deploy a commit containing public demo support. Keep the same Google client and redirect URI for the same Render URL.

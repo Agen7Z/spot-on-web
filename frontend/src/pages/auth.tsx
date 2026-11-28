@@ -31,7 +31,7 @@ export function Landing({ session }: { session: Session | null }) {
       <div className="hero-copy">
         <p className="eyebrow"><Sparkles size={16} /> A private cycle journal</p>
         <h1>Understand your cycle. <em>Prepare for your needs.</em></h1>
-        <p>{methods.data?.public_demo ? "Explore a sample cycle journal and see how earlier period starts inform the estimated next window." :
+        <p>{methods.data?.public_demo ? "Enter three earlier period starts to estimate the next one. The dates stay in your browser." :
           "Record periods and symptoms, see how patterns change, and plan ahead with estimated windows that show their uncertainty."}</p>
         <div className="actions">
           {!session && methods.data?.google && <a className="button primary" href="/api/v1/auth/google/start">Continue with Google</a>}
@@ -101,7 +101,7 @@ export function AuthPage({ mode }: { mode: keyof typeof forms }) {
       {methods.data?.google && ["login", "register"].includes(mode) &&
         <a className="button primary" href="/api/v1/auth/google/start">Continue with Google</a>}
       {methods.data && !methods.data.password && (
-        <p>{methods.data.public_demo ? "Sign in with your Google account to explore the sample journal." :
+        <p>{methods.data.public_demo ? "Sign in with your Google account to open the period forecast." :
           methods.data.google ? "Use your invited Google account to open the classroom journal." :
           "Classroom sign-in is being set up."}</p>
       )}
