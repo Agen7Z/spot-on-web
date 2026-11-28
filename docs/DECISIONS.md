@@ -1,0 +1,14 @@
+# Architecture decisions
+
+| Decision | Reason and consequence |
+| --- | --- |
+| Keep PostgreSQL for development and testing | Later overlap constraints and worker claims depend on PostgreSQL behavior. Compose gives integration tests a separate database on loopback port 5433 with disposable storage. |
+| Separate schema migrations from API startup | A one-shot Alembic service runs against a healthy database before Compose starts the API. The baseline records a revision in an empty schema before Phase 1 introduces the first domain tables. [Alembic tutorial](https://alembic.sqlalchemy.org/en/latest/tutorial.html) |
+| Use Python 3.13 and synchronous SQLAlchemy with psycopg | Synchronous request handlers can use one session per request, with the later service layer controlling transaction boundaries. Application shutdown disposes the pool. [SQLAlchemy PostgreSQL dialect](https://docs.sqlalchemy.org/en/20/dialects/postgresql.html) |
+| Use uv and npm lockfiles | Contributors and CI can install the same dependency versions with `uv sync --locked` and `npm ci`. Node 24 is the documented and CI baseline. [uv project guide](https://docs.astral.sh/uv/guides/projects/) |
+| Use a same-origin path for browser calls | Vite proxies `/api` to FastAPI during development. The browser uses relative URLs, which prepares the app for the spec's future cookie-based authentication. [Vite server proxy](https://vite.dev/config/server-options#server-proxy) |
+| Use a connectivity-only readiness probe | Liveness checks the process. Readiness checks whether PostgreSQL can answer a query. Compose and CI verify the migration separately. Probe failures return a generic error with a server-generated request ID. |
+| Keep the setup screen as a diagnostic | The setup page exercises the same-origin API health probe. The journal uses React, TypeScript, Tailwind, and TanStack Query for account-scoped server data. [Tailwind's Vite guide](https://tailwindcss.com/docs/installation/using-vite) |
+| Serialize period and forecast changes by account | A PostgreSQL row lock prevents racing overlap checks. A unique start date, date-order check, and partial unique open-period index add database protection. Forecast snapshots and job updates share the write transaction. |
+| Use a transactional fake mailbox in the academic build | Captured verification codes and reminders work against PostgreSQL with no external credentials. A single job key and a shared transaction protect local acceptance from duplication. Clinical review and provider reconciliation are separate release work. |
+| Use a loopback static release for deployment rehearsal | The nginx container serves the compiled SPA and proxies the API on one origin. The backend and database remain private. Hosted TLS and a real provider require separate approval and configuration. |

@@ -1,0 +1,61 @@
+name: Spot-On CI
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: spot_on_test
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: spot_on_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U spot_on_test -d spot_on_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      SPOT_ON_TEST_DATABASE_URL: postgresql+psycopg://spot_on_test:local-test-only@127.0.0.1:5433/spot_on_test
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.10"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check backend and migrate clean database
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run --locked python -m ruff check .
+          uv run --locked python -m ruff format --check .
+          uv run --locked python -m pytest
+      - name: Check frontend and build production assets
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Run browser tests
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test

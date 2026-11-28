@@ -1,0 +1,27 @@
+# Progress and test evidence
+
+## 28 November 2026
+
+All eight implementation phases following the foundation are verified locally for the synthetic academic prototype. The project has its own local Git repository. Hosted GitHub Actions and public deployment remain separate.
+
+| Verification | Result |
+| --- | --- |
+| `uv sync --locked`, Ruff lint and format, `python -m pytest` via uv | Passed. 22 backend tests ran against Python 3.13 and disposable PostgreSQL. Alembic upgraded a fresh database through `0008_audit`, and `alembic check` reported no schema drift. |
+| `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` | Passed. Three Vitest tests ran. The locked build also passed in Node 24 on Linux. The chart bundle loads on demand. |
+| `npx playwright test` | Ten Chromium tests passed across desktop and mobile. Covered signup and fake verification, onboarding, period CRUD, check-in and care safety, reminders, export and deletion, keyboard retry, and the database-backed proxy. Automated WCAG A and AA checks found no violations on the audited landing, dashboard, calendar, and check-in screens. |
+| `uv audit --locked` and `npm audit --audit-level=high` | Neither audit reported known vulnerabilities at verification time. |
+| `uv run --locked python -m app.algorithms.evaluate` | Completed the walk-forward comparison. See the [synthetic results](ALGORITHMS.md). |
+| `docker compose up --build --wait` | Passed on newly created PostgreSQL storage. Alembic completed and API, worker, and frontend started. |
+| `docker compose -f compose.release.yaml up --build --wait` | Passed in an isolated loopback project with a fresh PostgreSQL volume. The gateway served SPA deep links, proxied readiness, and set CSP. |
+| Reminder and outage rehearsal | Captured one quiet fake reminder. Restarted the worker, logged a new period, and confirmed the stale job stayed cancelled. Stopping PostgreSQL gave readiness `503` with liveness still healthy. Readiness recovered after restart. |
+| Backup and restore rehearsal | A synthetic backup restored to a separate database. Alembic revision `0008_audit`, one account, eight periods, and one fake message matched the source. |
+| Local authenticated HTTP workload | 30 measured requests per operation after warmup. p95 was 17.6 ms list, 25.6 ms create, 27.5 ms edit, and 25.7 ms delete on the Windows Docker Desktop loopback release. These figures describe one small synthetic test. |
+| Screenshots | Captured and visually inspected the synthetic journal. See the [academic report](ACADEMIC_REPORT.md). |
+
+The initial combined backend run hit shared test rate buckets. The tests now use independent client identities and exercise the actual rate limiter. Two browser tests first timed out on an ambiguous select label. The check-in fields now have explicit accessible names. The original foundation runs found local port conflicts and now default to API ports 18000 and 18001.
+
+Verification is local to this workstation and Docker environment. No hosted GitHub run, second-machine rehearsal, real email delivery, public deployment, clinical review, or public-market privacy assessment was performed.
+
+## Release boundary
+
+The local academic demo runs with generated credentials and fake email. See [deployment and operations](DEPLOYMENT.md) for private release setup, owner-controlled integrations, and the public release gates.
