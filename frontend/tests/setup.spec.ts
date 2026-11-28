@@ -1,5 +1,15 @@
 import { expect, test } from "@playwright/test";
 
+test("shows Continue with Google on the public demo homepage", async ({ page }) => {
+  await page.route("**/api/v1/auth/session", (route) => route.fulfill({ status: 401 }));
+  await page.route("**/api/v1/auth/methods", (route) => route.fulfill({
+    json: { google: true, password: false, local: false, public_demo: true },
+  }));
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Continue with Google" }))
+    .toHaveAttribute("href", "/api/v1/auth/google/start");
+});
+
 test("reports an unavailable service and supports keyboard retry", async ({ page }) => {
   let ready = false;
   await page.route("**/api/v1/health/ready", (route) =>

@@ -17,6 +17,7 @@ from app.modules.accounts.models import BrowserSession, Profile, User
 COOKIE = "spot_on_session"
 ABSOLUTE = timedelta(days=7)
 IDLE = timedelta(hours=12)
+PUBLIC_DEMO_SUBJECT = "public-demo:"
 hasher = PasswordHasher()
 Db = Annotated[Session, Depends(get_session)]
 
@@ -31,6 +32,10 @@ def local_date(db: Db, user: User) -> date:
 
 def digest(value: str) -> str:
     return sha256(value.encode()).hexdigest()
+
+
+def public_demo_user(user: User) -> bool:
+    return bool(user.demo and (user.google_subject or "").startswith(PUBLIC_DEMO_SUBJECT))
 
 
 @lru_cache
@@ -102,7 +107,12 @@ def authenticate(request: Request, db: Db) -> tuple[User, BrowserSession]:
         ):
             raise HTTPException(403, "Refresh the page and try again.")
     user = db.get(User, session.user_id)
-    if not user or not request.app.state.settings.permits_account(user.email):
+    settings = request.app.state.settings
+    if (
+        not user
+        or public_demo_user(user) != settings.public_demo
+        or not settings.permits_account(user.email)
+    ):
         raise HTTPException(401, "Sign in to continue.")
     if instant - session.last_seen_at > timedelta(minutes=5):
         session.last_seen_at = instant

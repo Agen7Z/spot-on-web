@@ -14,14 +14,14 @@ function moveMonth(day: string, step: number) {
   return date.toISOString().slice(0, 10);
 }
 
-export function CalendarPage() {
+export function CalendarPage({ readOnly = false }: { readOnly?: boolean }) {
   const current = useQuery({ queryKey: ["dashboard"], queryFn: ({ signal }) => api<Dashboard>("/dashboard", { signal }) });
   if (current.isPending) return <Pending />;
   if (current.error) return <ErrorNotice error={current.error} retry={() => void current.refetch()} />;
-  return <Calendar current={current.data} />;
+  return <Calendar current={current.data} readOnly={readOnly} />;
 }
 
-function Calendar({ current }: { current: Dashboard }) {
+function Calendar({ current, readOnly }: { current: Dashboard; readOnly: boolean }) {
   const [month, setMonth] = useState(() => monthOf(current.local_date));
   const [selected, setSelected] = useState(current.local_date);
   const start = addDays(month, -new Date(`${month}T00:00:00Z`).getUTCDay());
@@ -43,7 +43,7 @@ function Calendar({ current }: { current: Dashboard }) {
 
   return <>
     <PageHeader title="Calendar" description="Your recorded days and estimated windows at a glance."
-      action={<Link className="button primary" to="/log?tab=period"><Plus size={18} /> Log period</Link>} />
+      action={!readOnly && <Link className="button primary" to="/log?tab=period"><Plus size={18} /> Log period</Link>} />
     <div className="panel calendar">
       <header className="card-heading"><h2>{readableDay(month, { month: "long", day: undefined, year: "numeric" })}</h2>
         <div className="actions"><button className="icon-button" aria-label="Previous month" onClick={() => move(-1)}><ChevronLeft /></button>
@@ -75,7 +75,7 @@ function Calendar({ current }: { current: Dashboard }) {
     </div>
     <section className="panel calendar-detail">
       <div className="card-heading"><h2>{readableDay(selected, { weekday: "long", year: "numeric" })}</h2>
-        {selected <= current.local_date && <Link className="button secondary" to={`/log?date=${selected}`}>Open daily check-in</Link>}
+        {!readOnly && selected <= current.local_date && <Link className="button secondary" to={`/log?date=${selected}`}>Open daily check-in</Link>}
       </div>
       <p>{[isBleeding(selected) && "Recorded bleeding", isSpotting(selected) && "Spotting", isEstimated(selected) && "Estimated window"].filter(Boolean).join(" · ") || "No calendar entries for this day."}</p>
     </section>
@@ -84,7 +84,7 @@ function Calendar({ current }: { current: Dashboard }) {
         <li key={period.id}><span><strong>{readableDay(period.start_date, { year: "numeric" })}</strong>
         <small>{period.end_date ? `Ended ${readableDay(period.end_date)} · ${period.duration} days` :
           period.end_unknown ? "End date unknown" : "Open episode"}</small></span>
-          <Link className="button secondary" to={`/log?tab=period&edit=${period.id}`}><PencilLine size={16} /> Edit</Link></li>)}</ul>
+          {!readOnly && <Link className="button secondary" to={`/log?tab=period&edit=${period.id}`}><PencilLine size={16} /> Edit</Link>}</li>)}</ul>
         : <p className="caption">No periods recorded in this calendar view.</p>}
     </section>
   </>;

@@ -21,6 +21,7 @@ const tabs = [
 ];
 
 function AppLayout({ session }: { session: Session }) {
+  const readOnly = session.user.public_demo;
   const logout = useMutation({
     mutationFn: () => api("/auth/logout", { method: "POST" }),
     onSuccess: () => saveSession(null),
@@ -30,10 +31,10 @@ function AppLayout({ session }: { session: Session }) {
     <aside className="sidebar">
       <Brand />
       <nav aria-label="Main navigation" className="navigation">
-        {tabs.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to}><Icon size={19} />{label}</NavLink>)}
+        {tabs.filter(({ to }) => !readOnly || to !== "/log").map(({ to, label, icon: Icon }) => <NavLink key={to} to={to}><Icon size={19} />{label}</NavLink>)}
       </nav>
       <div className="sidebar-bottom">
-        <NavLink className="settings-link" to="/settings"><Settings size={18} /> Settings</NavLink>
+        <NavLink className="settings-link" to={readOnly ? "/privacy" : "/settings"}><Settings size={18} /> {readOnly ? "Privacy" : "Settings"}</NavLink>
         <button className="text-button signout" type="button" onClick={() => logout.mutate()}><LogOut size={17} /> Sign out</button>
       </div>
     </aside>
@@ -42,7 +43,7 @@ function AppLayout({ session }: { session: Session }) {
         <span className="workspace-label">{session.user.demo ? "Synthetic demo" : "Academic prototype"}</span>
         <div className="top-actions">
           <Link aria-label="Privacy policy" to="/privacy-policy"><CircleHelp size={20} /></Link>
-          <Link aria-label="Settings" className="avatar" to="/settings">
+          <Link aria-label={readOnly ? "Privacy" : "Settings"} className="avatar" to={readOnly ? "/privacy" : "/settings"}>
             {session.user.demo ? "D" : session.user.email[0].toUpperCase()}
           </Link>
         </div>
@@ -83,6 +84,7 @@ function Journal() {
   if (request.isPending) return <main className="public-shell"><Brand /><Pending label="Opening Spot-On…" /></main>;
   if (request.error) return <main className="public-shell"><Brand /><ErrorNotice error={request.error} retry={() => void request.refetch()} /></main>;
   const session = request.data ?? null;
+  const readOnly = session?.user.public_demo ?? false;
   return <Routes>
     <Route path="/" element={<Landing session={session} />} />
     <Route path="/login" element={<AuthPage mode="login" />} />
@@ -93,15 +95,15 @@ function Journal() {
     <Route path="/unsubscribe" element={<Unsubscribe />} />
     <Route path="/privacy-policy" element={<PrivacyPolicy />} />
     <Route element={<Guard session={session} tracking={false} />}>
-      <Route path="/onboarding" element={<Onboarding session={session!} />} />
+      <Route path="/onboarding" element={readOnly ? <Navigate to="/home" replace /> : <Onboarding session={session!} />} />
       <Route element={session && <AppLayout session={session} />}>
-        <Route path="/settings" element={<SettingsPage session={session!} />} />
+        <Route path="/settings" element={readOnly ? <Navigate to="/privacy" replace /> : <SettingsPage session={session!} />} />
         <Route path="/privacy" element={<PrivacyPage session={session!} />} />
         <Route element={<Guard session={session} />}>
-          <Route path="/home" element={<DashboardPage />} />
-          <Route path="/calendar" element={<CalendarPage />} />
-          <Route path="/log" element={<LogPage />} />
-          <Route path="/care" element={<CarePage />} />
+          <Route path="/home" element={<DashboardPage readOnly={readOnly} />} />
+          <Route path="/calendar" element={<CalendarPage readOnly={readOnly} />} />
+          <Route path="/log" element={readOnly ? <Navigate to="/home" replace /> : <LogPage />} />
+          <Route path="/care" element={<CarePage readOnly={readOnly} />} />
           <Route path="/insights" element={<InsightsPage />} />
         </Route>
       </Route>

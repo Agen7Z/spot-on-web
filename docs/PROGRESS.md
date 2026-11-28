@@ -34,3 +34,7 @@ The [Render deployment guide](RENDER.md) covers the invite list and owner setup 
 - Desktop and mobile Chromium verification passed ten tests. Signup and onboarding now include three historical start dates with unknown ends and produce a forecast from two intervals. Lint, type checks, three frontend unit tests, and the Linux Docker build passed.
 - The Render image started successfully in a loopback container using disposable PostgreSQL and a plain `postgresql://` URL. Startup migrations, database readiness, the SPA deep link, and HTTPS response headers were checked.
 - Cloud provisioning, a live Google login, and inbox delivery remain to be verified with the project's Render service and provider credentials.
+
+### Public Google demo
+
+Added opt-in public Google access for a sample-only journal. The classroom invite list remains the default. Local verification passed 26 backend tests and 12 Chromium tests, including account creation for an unlisted Google identity, blocked edits, and the desktop and mobile Google button. The live Google flow still needs a browser check on the deployed service.

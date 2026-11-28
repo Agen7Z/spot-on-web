@@ -35,6 +35,7 @@ from app.modules.accounts.security import (
     dummy_hash,
     hasher,
     now,
+    public_demo_user,
     token_urlsafe,
     verify_password,
 )
@@ -134,6 +135,7 @@ def session_payload(db: Db, user: User, session: BrowserSession) -> dict:
             "email": user.email,
             "demo": user.demo,
             "login_method": "google" if user.google_subject else "password",
+            "public_demo": public_demo_user(user),
         },
         "csrf_token": session.csrf,
         "onboarded": bool(profile and profile.adult_confirmed),
@@ -152,6 +154,7 @@ def auth_methods(request: Request) -> dict:
         "google": settings.google_enabled,
         "password": settings.password_enabled,
         "local": settings.local_mode,
+        "public_demo": settings.public_demo,
     }
 
 

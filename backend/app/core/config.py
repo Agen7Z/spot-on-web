@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     app_origin: str | None = None
     secure_cookies: bool = False
     classroom_emails: str = Field(default="", repr=False)
+    public_demo_enabled: bool = False
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = Field(default=None, repr=False)
     oauth_session_secret: SecretStr | None = Field(default=None, repr=False)
@@ -32,6 +33,10 @@ class Settings(BaseSettings):
     @property
     def local_mode(self) -> bool:
         return self.environment in {"development", "test"}
+
+    @property
+    def public_demo(self) -> bool:
+        return self.environment == "classroom" and self.public_demo_enabled
 
     @property
     def origin(self) -> str | None:
@@ -45,10 +50,12 @@ class Settings(BaseSettings):
 
     @property
     def password_enabled(self) -> bool:
-        return self.local_mode or bool(self.resend_api_key and self.mail_from)
+        return not self.public_demo and (
+            self.local_mode or bool(self.resend_api_key and self.mail_from)
+        )
 
     def permits_account(self, email: str) -> bool:
-        if self.environment != "classroom":
+        if self.environment != "classroom" or self.public_demo:
             return True
         return email.casefold() in {
             address.strip().casefold() for address in self.classroom_emails.split(",")
@@ -78,9 +85,16 @@ class Settings(BaseSettings):
                 or origin.fragment
                 or origin.username
                 or not self.database_url
-                or not self.classroom_emails.strip(" ,")
             ):
-                raise ValueError("Classroom mode requires HTTPS, PostgreSQL, and invited emails.")
+                raise ValueError("Hosted demo modes require an HTTPS origin and PostgreSQL.")
+        if (
+            self.environment == "classroom"
+            and not self.public_demo
+            and not self.classroom_emails.strip(" ,")
+        ):
+            raise ValueError("Classroom mode requires invited emails.")
+        if self.public_demo and not self.google_enabled:
+            raise ValueError("The public demo requires Google sign-in.")
         return self
 
     @field_validator("database_url")

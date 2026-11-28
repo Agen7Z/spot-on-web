@@ -13,7 +13,15 @@ from starlette.responses import RedirectResponse
 from app.core.config import Settings
 from app.modules.accounts.models import Profile, User
 from app.modules.accounts.router import new_user, throttle
-from app.modules.accounts.security import Db, create_session, dummy_hash, now
+from app.modules.accounts.security import (
+    PUBLIC_DEMO_SUBJECT,
+    Db,
+    create_session,
+    digest,
+    dummy_hash,
+    now,
+)
+from app.modules.dashboard import seed_demo
 
 router = APIRouter(prefix="/api/v1/auth/google", tags=["auth"])
 CALLBACK = "/api/v1/auth/google/callback"
@@ -67,14 +75,20 @@ def sign_in(request: Request, db: Db, claims, next_path: str | None) -> Redirect
     email = email.casefold()
     if not settings.permits_account(email):
         return RedirectResponse("/login?google=invite", status_code=303)
+    if settings.public_demo:
+        pseudonym = digest(PUBLIC_DEMO_SUBJECT + subject)
+        subject = PUBLIC_DEMO_SUBJECT + pseudonym
+        email = f"demo-{pseudonym}@example.com"
     try:
         user = db.scalar(select(User).where(User.google_subject == subject).with_for_update())
         if user is None:
             if db.scalar(select(User.id).where(User.email == email)) is not None:
                 return RedirectResponse("/login?google=existing", status_code=303)
-            user = new_user(db, email, dummy_hash())
+            user = new_user(db, email, dummy_hash(), demo=settings.public_demo)
             user.google_subject = subject
             user.verified_at = now()
+            if settings.public_demo:
+                seed_demo(db, user)
         elif user.email != email:
             user.email = email
         db.flush()

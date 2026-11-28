@@ -115,7 +115,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> Response:
         request.state.request_id = uuid4().hex
         try:
-            response = await call_next(request)
+            allowed_demo_writes = {
+                ("POST", "/api/v1/auth/logout"),
+                ("DELETE", "/api/v1/privacy/account"),
+            }
+            if (
+                config.public_demo
+                and request.method not in {"GET", "HEAD", "OPTIONS"}
+                and (request.method, request.url.path) not in allowed_demo_writes
+            ):
+                response = error_response(
+                    request, 403, "demo_read_only", "This public demo uses sample records."
+                )
+            else:
+                response = await call_next(request)
         except Exception:
             logger.error("unhandled_request request_id=%s", request.state.request_id)
             response = error_response(request, 500, "internal_error", "The request failed.")

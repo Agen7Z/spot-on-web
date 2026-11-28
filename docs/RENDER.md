@@ -27,6 +27,15 @@ The supplied Blueprint selects free web and PostgreSQL plans. Render's free web 
 
 Spot-On requests only the `openid email` scopes. It checks the verified email and uses Google's stable account subject to find returning users. Existing email-and-password accounts stay separate. [Google OpenID Connect setup](https://developers.google.com/identity/openid-connect/openid-connect) · [Google OAuth audience](https://support.google.com/cloud/answer/15549945)
 
+### Open the sample demo to any Google account
+
+Use this option for a shareable college demonstration. Visitors sign in from **Continue with Google** on the home page and get their own preloaded, read-only sample journal. The demo stores a pseudonymous Google identifier, and visitors can delete their demo account. Editable journals use the separate classroom configuration.
+
+1. In **Google Auth Platform → Audience**, use **External** and choose **Publish app** to make the OAuth client available to Google accounts generally. With identity-only scopes, Google also documents a test-list exception. Use the publishing status and branding controls in Google's console for your project. [Google OAuth audience](https://support.google.com/cloud/answer/15549945)
+2. Deploy a commit containing public demo support. Keep the same Google client and redirect URI for the same Render URL.
+3. In **Render → spot-on-classroom → Environment**, add `SPOT_ON_PUBLIC_DEMO_ENABLED=true`, save, and redeploy. This mode bypasses the Spot-On email invite list for Google sign-in and keeps classroom journals separate. Set the flag to `false` to return to the invite-only classroom configuration.
+4. Open the site in a private window and test **Continue with Google** with an address outside the classroom list.
+
 ## Option B · Email and password
 
 1. In Resend, verify a domain or subdomain you control with its DNS records. Use a sending-only key and leave tracking off for transactional mail.

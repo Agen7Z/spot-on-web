@@ -9,7 +9,7 @@ import { Brand, ErrorNotice, Pending, submit } from "../ui";
 function useAuthMethods() {
   return useQuery({
     queryKey: ["auth-methods"],
-    queryFn: ({ signal }) => api<{ google: boolean; password: boolean; local: boolean }>("/auth/methods", { signal }),
+    queryFn: ({ signal }) => api<{ google: boolean; password: boolean; local: boolean; public_demo: boolean }>("/auth/methods", { signal }),
   });
 }
 
@@ -31,11 +31,14 @@ export function Landing({ session }: { session: Session | null }) {
       <div className="hero-copy">
         <p className="eyebrow"><Sparkles size={16} /> A private cycle journal</p>
         <h1>Understand your cycle. <em>Prepare for your needs.</em></h1>
-        <p>Record periods and symptoms, see how patterns change, and plan ahead with estimated windows that show their uncertainty.</p>
+        <p>{methods.data?.public_demo ? "Explore a sample cycle journal and see how earlier period starts inform the estimated next window." :
+          "Record periods and symptoms, see how patterns change, and plan ahead with estimated windows that show their uncertainty."}</p>
         <div className="actions">
-          <Link className="button primary" to={session ? "/home" : methods.data?.password ? "/register" : "/login"}>
+          {!session && methods.data?.google && <a className="button primary" href="/api/v1/auth/google/start">Continue with Google</a>}
+          {(session || !methods.data?.google || methods.data?.password) &&
+          <Link className={methods.data?.google && !session ? "button secondary" : "button primary"} to={session ? "/home" : methods.data?.password ? "/register" : "/login"}>
             {session ? "Open your tracker" : methods.data?.password ? "Create an account" : "Sign in"}
-          </Link>
+          </Link>}
           {methods.data?.local && <button className="button secondary" disabled={demo.isPending} type="button" onClick={() => demo.mutate()}>
             {demo.isPending ? "Starting demo…" : "Try synthetic demo"}
           </button>}
@@ -98,7 +101,8 @@ export function AuthPage({ mode }: { mode: keyof typeof forms }) {
       {methods.data?.google && ["login", "register"].includes(mode) &&
         <a className="button primary" href="/api/v1/auth/google/start">Continue with Google</a>}
       {methods.data && !methods.data.password && (
-        <p>{methods.data.google ? "Use your invited Google account to open the classroom journal." :
+        <p>{methods.data.public_demo ? "Sign in with your Google account to explore the sample journal." :
+          methods.data.google ? "Use your invited Google account to open the classroom journal." :
           "Classroom sign-in is being set up."}</p>
       )}
       {location.state?.notice && <p className="notice success" role="status">{location.state.notice}</p>}

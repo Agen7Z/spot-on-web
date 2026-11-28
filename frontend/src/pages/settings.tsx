@@ -151,9 +151,10 @@ export function PrivacyPage({ session }: { session: Session }) {
           <span>{entry.granted ? "Granted" : "Withdrawn"}</span></li>)}</ul> : <p>No consent records.</p>}
     </section>
     <section className="panel"><h2>Tracking and account controls</h2>
-      <p>Withdrawing tracking consent pauses the journal and cancels reminders. Export stays available while the account exists.</p>
+      <p>{session.user.public_demo ? "The journal contains sample records. You can export them or delete your demo account." :
+        "Withdrawing tracking consent pauses the journal and cancels reminders. Export stays available while the account exists."}</p>
       <div className="actions">
-        {session.onboarded && <button className="button secondary" onClick={() => { confirm.reset(); setAction("revoke"); }}>Withdraw tracking consent</button>}
+        {session.onboarded && !session.user.public_demo && <button className="button secondary" onClick={() => { confirm.reset(); setAction("revoke"); }}>Withdraw tracking consent</button>}
         <button className="button danger" onClick={() => { confirm.reset(); setAction("delete"); }}>Delete account</button>
       </div>
       {action && <form className="form-stack confirmation" key={action} onSubmit={submit((data) => confirm.mutate(data))}>
@@ -175,7 +176,7 @@ export function PrivacyPolicy() {
   return <main className="public-shell"><Brand /><article className="panel legal">
     <h1>Privacy and retention</h1><p className="caption">Academic prototype policy · demo-v1</p>
     <h2>What Spot-On stores</h2><p>Account credentials, consent choices, dates, optional symptoms and notes, and derived forecasts stay in the local project database. Use synthetic information.</p>
-    <h2>Sign-in and email</h2><p>Classroom sign-in can use Google or emailed codes. Spot-On keeps the email address needed for your account. It sends no journal entries, symptoms, or period dates to these sign-in providers.</p>
+    <h2>Sign-in and email</h2><p>Classroom sign-in can use Google or emailed codes and stores your account email. The public demo uses a pseudonymous Google identifier and sample records. Spot-On sends no journal entries, symptoms, or period dates to these sign-in providers.</p>
     <h2>Reminders</h2><p>The local reminder worker uses a fake mailbox. Reminder consent is separate from tracking consent.</p>
     <h2>Retention and controls</h2><p>Records are kept in the local database until the account is deleted. Development database exports and backups are managed separately by the local operator. The application provides consent history, export, session revocation, and account deletion.</p>
     <Link to="/">Back to Spot-On</Link>

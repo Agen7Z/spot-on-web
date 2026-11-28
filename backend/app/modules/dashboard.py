@@ -4,7 +4,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import func, select
 
-from app.modules.accounts.models import Consent, Preferences, Profile
+from app.modules.accounts.models import Consent, Preferences, Profile, User
 from app.modules.accounts.router import new_user, session_payload, throttle
 from app.modules.accounts.security import (
     Db,
@@ -57,12 +57,7 @@ def insights(user: Tracker, db: Db) -> dict:
     }
 
 
-@router.post("/auth/demo", dependencies=[Depends(check_origin)])
-def demo(request: Request, response: Response, db: Db) -> dict:
-    if not request.app.state.settings.local_mode:
-        raise HTTPException(404)
-    throttle(request, db, "demo", limit=20)
-    user = new_user(db, f"demo-{uuid4().hex[:12]}@example.com", dummy_hash(), demo=True)
+def seed_demo(db: Db, user: User) -> None:
     db.flush()
     profile = db.get(Profile, user.id)
     profile.display_name = "Demo"
@@ -79,5 +74,14 @@ def demo(request: Request, response: Response, db: Db) -> dict:
     previous_log.symptoms = [SymptomEntry(symptom_id=symptoms["cramps"], severity=3)]
     db.add(previous_log)
     refresh_tracking(db, user)
+
+
+@router.post("/auth/demo", dependencies=[Depends(check_origin)])
+def demo(request: Request, response: Response, db: Db) -> dict:
+    if not request.app.state.settings.local_mode:
+        raise HTTPException(404)
+    throttle(request, db, "demo", limit=20)
+    user = new_user(db, f"demo-{uuid4().hex[:12]}@example.com", dummy_hash(), demo=True)
+    seed_demo(db, user)
     session = create_session(request, response, db, user)
     return session_payload(db, user, session)

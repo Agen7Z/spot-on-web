@@ -1,5 +1,5 @@
 export type Session = {
-  user: { id: string; email: string; demo: boolean; login_method: "google" | "password" };
+  user: { id: string; email: string; demo: boolean; login_method: "google" | "password"; public_demo: boolean };
   csrf_token: string;
   onboarded: boolean;
 };

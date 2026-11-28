@@ -12,7 +12,7 @@ function useDashboard() {
   return useQuery({ queryKey: ["dashboard"], queryFn: ({ signal }) => api<Dashboard>("/dashboard", { signal }) });
 }
 
-export function DashboardPage() {
+export function DashboardPage({ readOnly = false }: { readOnly?: boolean }) {
   const query = useDashboard();
   if (query.isPending) return <Pending />;
   if (query.error) return <ErrorNotice error={query.error} retry={() => void query.refetch()} />;
@@ -22,7 +22,7 @@ export function DashboardPage() {
   ) : null;
   return <>
     <PageHeader title="Your cycle at a glance" description={readableDay(local_date, { weekday: "long", month: "long", year: "numeric" })}
-      action={<Link className="button primary" to="/log"><Plus size={18} /> Log today</Link>} />
+      action={!readOnly && <Link className="button primary" to="/log"><Plus size={18} /> Log today</Link>} />
     <SafetyNotice safety={care.safety} />
     <div className="dashboard-grid">
       <section className="panel forecast">
@@ -51,7 +51,7 @@ export function DashboardPage() {
         <h2>Today’s check-in</h2>
         <p>{checkin ? checkin.no_symptoms ? "You recorded a check-in with no symptoms." : "You have a saved check-in for today." :
           "Take a moment to notice how you’re feeling."}</p>
-        <Link className="button secondary" to="/log">{checkin ? "Edit check-in" : "Start check-in"}</Link>
+        {!readOnly && <Link className="button secondary" to="/log">{checkin ? "Edit check-in" : "Start check-in"}</Link>}
       </section>
       <section className="panel"><div className="feature-icon sage"><TrendingUp size={22} /></div>
         <h2>Recorded history</h2>
@@ -61,14 +61,14 @@ export function DashboardPage() {
     </div>
     {!care.safety && care.items.length > 0 && <section>
       <div className="card-heading"><h2>Care for today</h2><Link to="/care">All suggestions</Link></div>
-      <div className="card-grid">{care.items.slice(0, 2).map((item) => <CareCard key={item.id} item={item} />)}</div>
+      <div className="card-grid">{care.items.slice(0, 2).map((item) => <CareCard key={item.id} item={item} readOnly={readOnly} />)}</div>
     </section>}
   </>;
 }
 
 const phases = ["menstrual", "follicular", "ovulatory", "luteal"] as const;
 
-export function CarePage() {
+export function CarePage({ readOnly = false }: { readOnly?: boolean }) {
   const [phase, setPhase] = useState<string | null>(null);
   const query = useQuery({ queryKey: ["care", phase], queryFn: ({ signal }) =>
     api<Care>(phase ? `/recommendations/phases/${phase}` : "/recommendations/today", { signal }) });
@@ -86,13 +86,13 @@ export function CarePage() {
     </section>}
     {query.data && !query.data.safety && <>
       <p className="caption">Wellness suggestions are for the academic demo. Seek a healthcare assessment if symptoms are severe, worsening, or affect daily life.</p>
-      {query.data.items.length ? <div className="card-grid">{query.data.items.map((item) => <CareCard key={item.id} item={item} />)}</div> :
-        <Empty title="No suggestions available" text="Check-in details and your preferences help tailor this view." to="/log" />}
+      {query.data.items.length ? <div className="card-grid">{query.data.items.map((item) => <CareCard key={item.id} item={item} readOnly={readOnly} />)}</div> :
+        <Empty title="No suggestions available" text="Check-in details and your preferences help tailor this view." to={readOnly ? undefined : "/log"} />}
     </>}
   </>;
 }
 
-function CareCard({ item }: { item: CareItem }) {
+function CareCard({ item, readOnly }: { item: CareItem; readOnly: boolean }) {
   const feedback = useMutation({ mutationFn: (helpful: boolean) => api("/recommendations/feedback", {
     method: "POST", body: { content_id: item.id, helpful },
   }) });
@@ -102,10 +102,10 @@ function CareCard({ item }: { item: CareItem }) {
     <p className="caption">{item.reason} · {item.review_status === "draft" ? "Demo draft" : titleCase(item.review_status)}</p>
     <div className="care-footer">
       <a href={item.source_url} target="_blank" rel="noreferrer">Read source</a>
-      <div className="actions"><button className="icon-button" aria-label={`Helpful: ${item.title}`}
+      {!readOnly && <div className="actions"><button className="icon-button" aria-label={`Helpful: ${item.title}`}
         aria-pressed={feedback.isSuccess && feedback.variables === true} onClick={() => feedback.mutate(true)}><ThumbsUp size={16} /></button>
         <button className="icon-button" aria-label={`Not helpful: ${item.title}`}
-          aria-pressed={feedback.isSuccess && feedback.variables === false} onClick={() => feedback.mutate(false)}><ThumbsDown size={16} /></button></div>
+          aria-pressed={feedback.isSuccess && feedback.variables === false} onClick={() => feedback.mutate(false)}><ThumbsDown size={16} /></button></div>}
     </div>
     <ErrorNotice error={feedback.error} />
   </article>;

@@ -51,6 +51,7 @@ def test_classroom_google_sign_in_and_three_start_dates(postgres_url):
             "google": True,
             "password": False,
             "local": False,
+            "public_demo": False,
         }
         assert browser.post(f"{PREFIX}/auth/demo").status_code == 404
         assert (
@@ -183,6 +184,46 @@ def test_google_requires_verified_invited_email(postgres_url):
             response = browser.get(f"{PREFIX}/auth/google/callback", follow_redirects=False)
             assert response.headers["location"] == f"/login?google={redirect}"
             assert browser.get(f"{PREFIX}/auth/session").status_code == 401
+
+
+def test_public_google_demo_accepts_unlisted_accounts_and_uses_sample_data(postgres_url):
+    email = f"visitor-{uuid4().hex}@example.com"
+    with browser_for(
+        postgres_url,
+        "",
+        public_demo_enabled=True,
+        google_client_id="synthetic-id",
+        google_client_secret="synthetic-secret",
+        oauth_session_secret="s" * 40,
+    ) as browser:
+
+        async def claims(_request):
+            return {"userinfo": {"email": email, "email_verified": True, "sub": email}}
+
+        browser.app.state.google.authorize_access_token = claims
+        assert browser.get(f"{PREFIX}/auth/methods").json()["public_demo"] is True
+        response = browser.get(f"{PREFIX}/auth/google/callback", follow_redirects=False)
+        assert response.headers["location"] == "/home"
+        session = browser.get(f"{PREFIX}/auth/session").json()
+        assert session["user"]["public_demo"] and session["onboarded"]
+        assert session["user"]["email"] != email
+        assert browser.get(f"{PREFIX}/dashboard").json()["prediction"]["history_count"] == 6
+        assert len(browser.get(f"{PREFIX}/periods").json()["items"]) == 7
+        headers = {"X-CSRF-Token": session["csrf_token"]}
+        for method, path, data in [
+            ("POST", "/periods", {"start_date": "2025-01-01"}),
+            ("PUT", "/daily-logs/2025-01-01", {"notes": "Synthetic test"}),
+            ("PATCH", "/users/me/preferences", {"reminders_enabled": True}),
+            ("POST", "/auth/register", {"email": email, "password": "Synthetic password 2026"}),
+        ]:
+            response = browser.request(method, f"{PREFIX}{path}", json=data, headers=headers)
+            assert response.json()["code"] == "demo_read_only"
+        export = browser.get(f"{PREFIX}/privacy/export")
+        assert export.status_code == 200 and email not in export.text
+        deleted = browser.request(
+            "DELETE", f"{PREFIX}/privacy/account", headers=headers, json={"password": "DELETE DEMO"}
+        )
+        assert deleted.status_code == 204
 
 
 def test_invited_password_signup_delivers_inbox_code(postgres_url, store, monkeypatch):
