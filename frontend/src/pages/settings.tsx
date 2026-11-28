@@ -151,7 +151,7 @@ export function PrivacyPage({ session }: { session: Session }) {
           <span>{entry.granted ? "Granted" : "Withdrawn"}</span></li>)}</ul> : <p>No consent records.</p>}
     </section>
     <section className="panel"><h2>Tracking and account controls</h2>
-      <p>{session.user.public_demo ? "The journal contains sample records. You can export them or delete your demo account." :
+      <p>{session.user.public_demo ? "You can export the sample records or delete your demo account. The dates in your period log stay in this tab." :
         "Withdrawing tracking consent pauses the journal and cancels reminders. Export stays available while the account exists."}</p>
       <div className="actions">
         {session.onboarded && !session.user.public_demo && <button className="button secondary" onClick={() => { confirm.reset(); setAction("revoke"); }}>Withdraw tracking consent</button>}

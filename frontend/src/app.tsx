@@ -9,7 +9,9 @@ import { CalendarPage } from "./pages/calendar";
 import { CarePage, DashboardPage, InsightsPage } from "./pages/dashboard";
 import { ForecastPreviewPage } from "./pages/forecast-preview";
 import { LogPage } from "./pages/log";
+import { PreviewPeriodLog } from "./pages/preview-period-log";
 import { PrivacyPage, PrivacyPolicy, SettingsPage } from "./pages/settings";
+import { PreviewJournalProvider } from "./preview-journal";
 import type { Session } from "./types";
 import { Brand, ErrorNotice, Pending } from "./ui";
 
@@ -32,7 +34,7 @@ function AppLayout({ session }: { session: Session }) {
     <aside className="sidebar">
       <Brand />
       <nav aria-label="Main navigation" className="navigation">
-        {tabs.filter(({ to }) => !readOnly || to !== "/log").map(({ to, label, icon: Icon }) =>
+        {tabs.map(({ to, label, icon: Icon }) =>
           <NavLink key={to} to={to}><Icon size={19} />{readOnly && to === "/home" ? "Forecast" : label}</NavLink>)}
       </nav>
       <div className="sidebar-bottom">
@@ -87,7 +89,7 @@ function Journal() {
   if (request.error) return <main className="public-shell"><Brand /><ErrorNotice error={request.error} retry={() => void request.refetch()} /></main>;
   const session = request.data ?? null;
   const readOnly = session?.user.public_demo ?? false;
-  return <Routes>
+  return <PreviewJournalProvider key={session?.user.id ?? "signed-out"}><Routes>
     <Route path="/" element={<Landing session={session} />} />
     <Route path="/login" element={<AuthPage mode="login" />} />
     <Route path="/register" element={<AuthPage mode="register" />} />
@@ -104,14 +106,14 @@ function Journal() {
         <Route element={<Guard session={session} />}>
           <Route path="/home" element={readOnly ? <ForecastPreviewPage /> : <DashboardPage />} />
           <Route path="/calendar" element={<CalendarPage readOnly={readOnly} />} />
-          <Route path="/log" element={readOnly ? <Navigate to="/home" replace /> : <LogPage />} />
+          <Route path="/log" element={readOnly ? <PreviewPeriodLog /> : <LogPage />} />
           <Route path="/care" element={<CarePage readOnly={readOnly} />} />
           <Route path="/insights" element={<InsightsPage />} />
         </Route>
       </Route>
     </Route>
     <Route path="*" element={<Navigate to="/" replace />} />
-  </Routes>;
+  </Routes></PreviewJournalProvider>;
 }
 
 export function App() {

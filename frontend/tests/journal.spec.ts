@@ -19,6 +19,8 @@ test("tracks, edits, checks safety, sets reminders, exports and deletes", async 
   await page.getByRole("link", { name: "Period", exact: true }).click();
   await page.getByRole("button", { name: "Save period" }).click();
   await expect(page.getByRole("heading", { name: "Period saved" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recorded periods" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Record end date" })).toBeVisible();
   await page.getByRole("link", { name: "View calendar" }).click();
   await expect(page.getByRole("table", { name: "Cycle calendar" })).toBeVisible();
   await page.getByRole("link", { name: "Edit", exact: true }).first().click();
@@ -88,7 +90,6 @@ test("registers, verifies fake mail and finishes onboarding", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Set up your journal" })).toBeVisible();
   await page.getByLabel("Timezone").fill("Asia/Kathmandu");
   await page.getByLabel("Usual cycle length").fill("29");
-  await page.getByText("Add up to three earlier periods").click();
   for (const [index, days] of [68, 40, 12].entries()) {
     const date = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
     await page.getByRole("group", { name: `Earlier period ${index + 1}` }).getByLabel("Start date").fill(date);

@@ -39,4 +39,6 @@ The [Render deployment guide](RENDER.md) covers the invite list and owner setup 
 
 Added opt-in public Google access for a sample-only journal. The classroom invite list remains the default. Local verification passed 26 backend tests and 12 Chromium tests, including account creation for an unlisted Google identity, blocked edits, and the desktop and mobile Google button. The live Google flow still needs a browser check on the deployed service.
 
-The public home now calculates a forecast from three entered period starts using the limited-history rule. It keeps the form in memory and clears on exit. Verified with 26 backend, seven frontend unit, and 14 Chromium tests. Desktop and mobile browser checks exercise the calculated date, verify that the forecast sends no API data or browser storage writes, and confirm that a reload clears the form.
+The public home prompts for three period starts and shows the forecast as soon as those dates are saved to the in-memory log. Log entries remain available while navigating the app in the same tab. New starts and start-date corrections recalculate the forecast. A period can be marked ended by recording its actual end date. Private classroom users also see their editable period history in the log.
+
+Verified with 26 backend, seven frontend unit, and 14 Chromium tests. Desktop and mobile tests cover setup, an ongoing period, recording its end date, rejection of overlapping dates, recalculation after editing, and clearing on reload. They also verify that the public log and forecast make no API or browser storage writes.

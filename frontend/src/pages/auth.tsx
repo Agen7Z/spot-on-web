@@ -31,7 +31,7 @@ export function Landing({ session }: { session: Session | null }) {
       <div className="hero-copy">
         <p className="eyebrow"><Sparkles size={16} /> A private cycle journal</p>
         <h1>Understand your cycle. <em>Prepare for your needs.</em></h1>
-        <p>{methods.data?.public_demo ? "Enter three earlier period starts to estimate the next one. The dates stay in your browser." :
+        <p>{methods.data?.public_demo ? "Enter three earlier period starts to get a forecast, then keep your period log as you go. The dates stay in your browser." :
           "Record periods and symptoms, see how patterns change, and plan ahead with estimated windows that show their uncertainty."}</p>
         <div className="actions">
           {!session && methods.data?.google && <a className="button primary" href="/api/v1/auth/google/start">Continue with Google</a>}
@@ -160,7 +160,7 @@ export function Onboarding({ session }: { session: Session }) {
         <label>Usual cycle length <small>Optional</small><input name="usual_cycle_days" type="number" min={15} max={120} /></label>
         <label>Cycle context <small>Optional</small><ContextSelect /></label>
       </div>
-      <details><summary>Add up to three earlier periods</summary>
+      <fieldset><legend>Add up to three earlier periods</legend>
         <p>Enter the dates bleeding started. Leave an end date blank if you don’t remember it.</p>
         {[1, 2, 3].map((index) => <fieldset key={index}><legend>Earlier period {index}</legend>
           <div className="field-grid">
@@ -168,7 +168,7 @@ export function Onboarding({ session }: { session: Session }) {
             <label>End date<input name={`end_date_${index}`} type="date" /></label>
           </div>
         </fieldset>)}
-      </details>
+      </fieldset>
       <label className="check"><input type="checkbox" name="tracking_only" /> Track without cycle estimates</label>
       <label className="check"><input type="checkbox" name="reminders_enabled" /> Enable quiet demo reminders two days before an eligible estimate</label>
       <label className="check"><input type="checkbox" name="adult_confirmed" required /> I am 18 or older</label>

@@ -3,8 +3,8 @@ import { ClipboardPlus } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError, refreshData } from "../api";
-import type { DailyLog, Dashboard, Symptom, SymptomEntry } from "../types";
-import { ErrorNotice, PageHeader, Pending, SafetyNotice, submit } from "../ui";
+import type { DailyLog, Dashboard, Page, Period, Symptom, SymptomEntry } from "../types";
+import { ErrorNotice, PageHeader, Pending, readableDay, SafetyNotice, submit } from "../ui";
 import { PeriodForm } from "./calendar";
 
 const flags = [
@@ -36,8 +36,49 @@ export function LogPage() {
       <div className="panel date-panel"><label>Check-in date<input aria-label="Check-in date" type="date" max={today} value={day}
         onChange={(event) => { if (event.target.value) setParams({ date: event.target.value }); }} /></label></div>
       <DailyForm day={day} />
-    </> : <PeriodForm today={today} periodId={params.get("edit")} />}
+    </> : <>
+      <PeriodForm today={today} periodId={params.get("edit")} />
+      <RecordedPeriods />
+    </>}
   </>;
+}
+
+const PERIODS_PER_PAGE = 25;
+
+function RecordedPeriods() {
+  const [offset, setOffset] = useState(0);
+  const periods = useQuery({
+    queryKey: ["periods", "log", offset],
+    queryFn: ({ signal }) => api<Page<Period>>(`/periods?limit=${PERIODS_PER_PAGE}&offset=${offset}`, { signal }),
+  });
+  const next = periods.data?.next_offset;
+
+  return <section className="panel">
+    <h2>Recorded periods</h2>
+    {periods.isPending && <p role="status">Loading periods…</p>}
+    <ErrorNotice error={periods.error} retry={() => void periods.refetch()} />
+    {periods.data && (periods.data.items.length ? <ul className="record-list">
+      {periods.data.items.map((period) => {
+        const ongoing = !period.end_date && !period.end_unknown;
+        return <li key={period.id}>
+          <span>
+            <strong>{readableDay(period.start_date, { year: "numeric" })}</strong>
+            <small>{period.end_date ? `Ended ${readableDay(period.end_date, { year: "numeric" })}` :
+              ongoing ? "Ongoing" : "End date unknown"}</small>
+          </span>
+          <Link className="button secondary" to={`/log?tab=period&edit=${period.id}`}>
+            {ongoing ? "Record end date" : "Edit period"}
+          </Link>
+        </li>;
+      })}
+    </ul> : <p>No periods on this page.</p>)}
+    <div className="actions">
+      {offset > 0 && <button className="button secondary" type="button"
+        onClick={() => setOffset(Math.max(0, offset - PERIODS_PER_PAGE))}>Newer periods</button>}
+      {next != null && <button className="button secondary" type="button"
+        onClick={() => setOffset(next)}>Older periods</button>}
+    </div>
+  </section>;
 }
 
 function DailyForm({ day }: { day: string }) {
